@@ -364,7 +364,19 @@ const EnhancedFarmMap = forwardRef(({
     setSelectedShipping(null);
     setQuantity('1');
     setInsufficientFunds(false);
-    setSelectedHarvestDate(null);
+    {
+      const harvestDates = product?.harvest_dates || product?.harvestDates || [];
+      const futureDates = helpers.getFutureHarvestDates(harvestDates);
+      const initialHarvest = (futureDates && futureDates[0]) || null;
+      setSelectedHarvestDate(
+        initialHarvest
+          ? {
+              ...initialHarvest,
+              date: String(initialHarvest.date || '').slice(0, 10),
+            }
+          : null
+      );
+    }
     setPopupTab('rent');
     // Rent disabled for now – only buy
     // const availRent = product.available_for_rent === true || product.available_for_rent === 'true';
@@ -579,16 +591,25 @@ const EnhancedFarmMap = forwardRef(({
       return;
     }
     let cancelled = false;
+    const harvestDateParam = selectedHarvestDate?.date
+      ? String(selectedHarvestDate.date).slice(0, 10)
+      : null;
+    // Clear stale occupancy so the bar doesn't keep the previous harvest's numbers
+    setFieldOccupancy(null);
     (async () => {
       try {
+        const occupancyUrl = harvestDateParam
+          ? `/api/fields/${selectedProduct.id}/occupancy?selected_harvest_date=${encodeURIComponent(harvestDateParam)}`
+          : `/api/fields/${selectedProduct.id}/occupancy`;
         const [occRes, revRes] = await Promise.all([
-          api.get(`/api/fields/${selectedProduct.id}/occupancy`),
+          api.get(occupancyUrl),
           api.get(`/api/fields/${selectedProduct.id}/reviews`),
         ]);
         if (!cancelled) {
           const occData = occRes.data || null;
           setFieldOccupancy(occData);
-          if (occData) {
+          // Only cache field-wide occupancy for map markers — never a harvest-scoped snapshot
+          if (occData && !harvestDateParam) {
             const k = String(selectedProduct.id);
             setOccupancyByFieldId((prev) => ({ ...prev, [k]: occData }));
           }
@@ -602,7 +623,7 @@ const EnhancedFarmMap = forwardRef(({
       }
     })();
     return () => { cancelled = true; };
-  }, [selectedProduct?.id]);
+  }, [selectedProduct?.id, selectedHarvestDate?.date]);
 
   const syncGalleryAcrossMapState = useCallback((fieldId, gallery_images) => {
     setSelectedProduct((prev) =>
@@ -2959,6 +2980,16 @@ const EnhancedFarmMap = forwardRef(({
           }
         }
       }
+      const harvestYmd = selectedHarvestDate?.date
+        ? String(selectedHarvestDate.date).slice(0, 10)
+        : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(harvestYmd)) {
+        if (onNotification) {
+          onNotification('Please select a harvest date before renting.', 'error');
+        }
+        return;
+      }
+
       const availableArea = getAvailableArea(product);
       if (!(availableArea > 0)) {
         if (onNotification) onNotification('No area remaining to purchase for this field.', 'error');
@@ -3035,8 +3066,8 @@ const EnhancedFarmMap = forwardRef(({
             return base;
           })(),
           shipping_method: selectedShipping || 'Delivery',
-          selected_harvest_date: selectedHarvestDate ? selectedHarvestDate.date : null,
-          selected_harvest_label: selectedHarvestDate ? selectedHarvestDate.label : null,
+          selected_harvest_date: harvestYmd,
+          selected_harvest_label: selectedHarvestDate ? (selectedHarvestDate.label || null) : null,
           created_at: new Date().toISOString()
         };
 
@@ -3051,8 +3082,8 @@ const EnhancedFarmMap = forwardRef(({
             total_price: totalCostInDollars,
             status: 'active',
             mode_of_shipping: selectedShipping || 'Delivery',
-            selected_harvest_date: selectedHarvestDate ? selectedHarvestDate.date : null,
-            selected_harvest_label: selectedHarvestDate ? selectedHarvestDate.label : null
+            selected_harvest_date: harvestYmd,
+            selected_harvest_label: selectedHarvestDate ? (selectedHarvestDate.label || null) : null
           };
           if (selectedShipping === 'Delivery') {
             apiOrderData.notes = (() => {
@@ -5868,6 +5899,7 @@ const EnhancedFarmMap = forwardRef(({
               {/* Occupancy + harvest (full width) */}
               {(() => {
                 const isOwnFieldPopup = isViewerOwnedFieldForGallery(currentUser, selectedProduct);
+                const harvestScoped = Boolean(selectedHarvestDate?.date);
                 const occTotalM2 = fieldOccupancy?.total_area_m2 != null
                   ? parseFloat(fieldOccupancy.total_area_m2)
                   : NaN;
@@ -5876,7 +5908,9 @@ const EnhancedFarmMap = forwardRef(({
                   : getFieldTotalAreaM2(selectedProduct);
                 let myM = fieldOccupancy != null ? parseFloat(fieldOccupancy.my_rented_m2) || 0 : null;
                 let otherM = fieldOccupancy != null ? parseFloat(fieldOccupancy.others_rented_m2) || 0 : null;
-                if (fieldOccupancy == null && total > 0) {
+                // While harvest-scoped occupancy is loading, don't fall back to field-wide cache
+                // (that made the bar look unchanged when switching dates).
+                if (fieldOccupancy == null && total > 0 && !harvestScoped) {
                   const occ = getOccupiedArea(selectedProduct) || 0;
                   const fk = String(selectedProduct?.id ?? selectedProduct?.field_id ?? '');
                   const pe = purchasedProducts.find(p => String(p.id ?? p.field_id) === fk);
@@ -5885,11 +5919,17 @@ const EnhancedFarmMap = forwardRef(({
                   otherM = Math.max(0, occ - (myM || 0));
                 }
                 if (myM == null) myM = 0;
-                if (otherM == null) otherM = Math.max(0, (getOccupiedArea(selectedProduct) || 0) - myM);
+                if (otherM == null) {
+                  otherM = harvestScoped && fieldOccupancy == null
+                    ? 0
+                    : Math.max(0, (getOccupiedArea(selectedProduct) || 0) - myM);
+                }
                 const showMyRentedInPopup = !isOwnFieldPopup && myM > 0;
                 const availVal = fieldOccupancy?.available_m2 != null
                   ? parseFloat(fieldOccupancy.available_m2)
-                  : getAvailableArea(selectedProduct);
+                  : (harvestScoped && fieldOccupancy == null
+                    ? total
+                    : getAvailableArea(selectedProduct));
                 let rawMy = total > 0 ? (myM / total) * 100 : 0;
                 let rawOther = total > 0 ? (otherM / total) * 100 : 0;
                 const sumParts = rawMy + rawOther;
@@ -5899,12 +5939,24 @@ const EnhancedFarmMap = forwardRef(({
                 }
                 const barMyPct = showMyRentedInPopup ? rawMy : 0;
                 const barAvailPct = Math.max(0, 100 - barMyPct - rawOther);
-                const hInfo = getHarvestProgressInfo(selectedProduct);
+                const hInfo = getHarvestProgressInfo(
+                  selectedHarvestDate?.date
+                    ? {
+                        ...selectedProduct,
+                        selected_harvest_date: selectedHarvestDate.date,
+                        selected_harvest_label: selectedHarvestDate.label,
+                        selected_harvests: [selectedHarvestDate],
+                        harvest_dates: [selectedHarvestDate],
+                      }
+                    : selectedProduct
+                );
                 const hPct = Math.round((hInfo.progress || 0) * 100);
                 const daysText = typeof hInfo.daysUntil === 'number'
                   ? ` • ${Math.max(0, hInfo.daysUntil)} days left`
                   : '';
-                const occTotal = getOccupiedArea(selectedProduct) || 0;
+                const occTotal = fieldOccupancy != null
+                  ? (parseFloat(fieldOccupancy.occupied_total_m2) || 0)
+                  : (harvestScoped ? 0 : (getOccupiedArea(selectedProduct) || 0));
                 const fs = isMobile ? '10px' : '11px';
                 const popupProgressBarH = isMobile ? 8 : 10;
                 return (
@@ -5930,11 +5982,18 @@ const EnhancedFarmMap = forwardRef(({
                         lineHeight: 1.25
                       }}
                       >
-                        {isOwnFieldPopup
-                          ? `Occupied · ${areaDisplay(selectedProduct, occTotal).text}`
-                          : showMyRentedInPopup
-                            ? `My rented · ${areaDisplay(selectedProduct, myM).text}`
-                            : `Available to rent · ${areaDisplay(selectedProduct, Math.max(0, availVal)).text}`}
+                        {(() => {
+                          const harvestHint = selectedHarvestDate?.date
+                            ? ` · ${sharedFormatHarvestDate(selectedHarvestDate.date)}`
+                            : '';
+                          if (isOwnFieldPopup) {
+                            return `Occupied · ${areaDisplay(selectedProduct, occTotal).text || `0 ${areaDisplay(selectedProduct).unit}`}${harvestHint}`;
+                          }
+                          if (showMyRentedInPopup) {
+                            return `My rented · ${areaDisplay(selectedProduct, myM).text || `0 ${areaDisplay(selectedProduct).unit}`}${harvestHint}`;
+                          }
+                          return `Available to rent · ${areaDisplay(selectedProduct, Math.max(0, availVal)).text || `0 ${areaDisplay(selectedProduct).unit}`}${harvestHint}`;
+                        })()}
                       </div>
                       <div style={{
 
@@ -5975,7 +6034,16 @@ const EnhancedFarmMap = forwardRef(({
                           flexShrink: 0
                         }}
                       />
-                      <div title="Others" style={{ width: `${rawOther}%`, height: '100%', backgroundColor: '#4b5563', flexShrink: 0 }} />
+                      {/* Owner view: occupied = green. Buyer view: other renters stay dark for contrast. */}
+                      <div
+                        title={isOwnFieldPopup ? 'Occupied' : 'Others'}
+                        style={{
+                          width: `${rawOther}%`,
+                          height: '100%',
+                          backgroundColor: isOwnFieldPopup ? '#22c55e' : '#4b5563',
+                          flexShrink: 0
+                        }}
+                      />
                       <div title="Available" style={{ width: `${barAvailPct}%`, height: '100%', backgroundColor: '#e8eaed', flexShrink: 0 }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
@@ -6124,14 +6192,25 @@ const EnhancedFarmMap = forwardRef(({
 
                             // If multiple dates, show selection
                             if (validDates.length > 1) {
+                              const selectValue = selectedHarvestDate?.date
+                                ? String(selectedHarvestDate.date).slice(0, 10)
+                                : '';
                               return (
                                 <div>
                                   <div style={{ marginBottom: '4px', fontWeight: '600', color: '#475569' }}>🌱 Select Harvest Date</div>
                                   <select
-                                    value={selectedHarvestDate?.date || ''}
+                                    value={selectValue}
                                     onChange={(e) => {
-                                      const selected = validDates.find(d => d.date === e.target.value);
-                                      if (selected) setSelectedHarvestDate(selected);
+                                      const ymd = String(e.target.value || '').slice(0, 10);
+                                      const selected =
+                                        validDates.find((d) => String(d.date || '').slice(0, 10) === ymd) ||
+                                        null;
+                                      if (selected) {
+                                        setSelectedHarvestDate({
+                                          ...selected,
+                                          date: ymd,
+                                        });
+                                      }
                                     }}
                                     style={{
                                       fontSize: '10px',
@@ -6142,16 +6221,19 @@ const EnhancedFarmMap = forwardRef(({
                                       backgroundColor: '#f0fdf4',
                                     }}
                                   >
-                                    {validDates.map((hd, idx) => (
-                                      <option key={idx} value={hd.date}>
-                                        {`${formatDate(hd.date)}${hd.label ? ` - ${hd.label}` : ''}${
-                                          (() => {
-                                            const pricing = getEffectiveHarvestPricing(selectedProduct, hd);
-                                            return pricing.usesSharedPrice ? '' : ` - $${pricing.sellingPrice.toFixed(2)}`;
-                                          })()
-                                        }`}
-                                      </option>
-                                    ))}
+                                    {validDates.map((hd, idx) => {
+                                      const ymd = String(hd.date || '').slice(0, 10);
+                                      return (
+                                        <option key={`${ymd}-${idx}`} value={ymd}>
+                                          {`${formatDate(ymd)}${hd.label ? ` - ${hd.label}` : ''}${
+                                            (() => {
+                                              const pricing = getEffectiveHarvestPricing(selectedProduct, hd);
+                                              return pricing.usesSharedPrice ? '' : ` - $${pricing.sellingPrice.toFixed(2)}`;
+                                            })()
+                                          }`}
+                                        </option>
+                                      );
+                                    })}
                                   </select>
                                 </div>
                               );
@@ -6365,11 +6447,29 @@ const EnhancedFarmMap = forwardRef(({
                             </div>
                           </div>
 
-                          {/* Price Info – rent disabled, only buy */}
+                          {/* Price Info – rent disabled, only buy; price follows selected harvest date */}
                           <div style={{ marginBottom: isMobile ? '6px' : '8px' }}>
-                            <div style={{ fontSize: isMobile ? '10px' : '12px', color: '#6c757d' }}>
-                              Price {priceAreaDisplay(selectedProduct).text}
-                            </div>
+                            {(() => {
+                              const activeHarvestPricing = getEffectiveHarvestPricing(
+                                selectedProduct,
+                                selectedHarvestDate
+                              );
+                              const pricedField = {
+                                ...selectedProduct,
+                                price_per_m2: activeHarvestPricing.pricePerM2,
+                                price: activeHarvestPricing.sellingPrice,
+                              };
+                              return (
+                                <div style={{ fontSize: isMobile ? '10px' : '12px', color: '#6c757d' }}>
+                                  Price {priceAreaDisplay(pricedField).text}
+                                  {!activeHarvestPricing.usesSharedPrice ? (
+                                    <span style={{ marginLeft: 4, color: '#b45309', fontWeight: 700 }}>
+                                      (this harvest)
+                                    </span>
+                                  ) : null}
+                                </div>
+                              );
+                            })()}
                             <div style={{ fontSize: isMobile ? '10px' : '12px', color: '#6c757d', fontWeight: 500 }}>
                               Rate {productionRateDisplay(selectedProduct).text}
                             </div>

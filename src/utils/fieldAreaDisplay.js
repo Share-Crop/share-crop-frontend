@@ -102,8 +102,11 @@ export function areaDisplay(field, m2Value) {
   const value = m2Value != null && m2Value !== ''
     ? m2ToFieldUnitValue(m2Value, unitKey)
     : getFarmerFieldSizeValue(field);
-  const text = value > 0 ? `${formatAreaNumber(value, unitKey)} ${u}` : '';
-  return { value, unit: u, text };
+  const numeric = Number(value);
+  const text = Number.isFinite(numeric) && numeric >= 0
+    ? `${formatAreaNumber(numeric, unitKey)} ${u}`
+    : '';
+  return { value: Number.isFinite(numeric) ? numeric : value, unit: u, text };
 }
 
 /** Price per field area unit for UI. */

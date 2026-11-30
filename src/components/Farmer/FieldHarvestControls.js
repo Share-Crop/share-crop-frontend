@@ -71,6 +71,8 @@ const FieldHarvestControls = ({
   onFieldUpdated,
   prominent = false,
   hideStatusBadge = false,
+  selectedHarvestDate = null,
+  harvestEntryCount = 0,
 }) => {
   const [operationalStatus, setOperationalStatus] = useState(field?.operational_status || 'growing');
   const [harvestOpen, setHarvestOpen] = useState(false);
@@ -92,9 +94,19 @@ const FieldHarvestControls = ({
     setOperationalStatus(field?.operational_status || 'growing');
   }, [field?.operational_status, field?.id]);
 
-  const activeOrdersOnField = getFieldHarvestOrders(farmerOrders, field.id);
+  const activeOrdersOnField = getFieldHarvestOrders(
+    farmerOrders,
+    field.id,
+    selectedHarvestDate,
+    harvestEntryCount
+  );
 
-  const eligibility = harvestEligibilityMessage(farmerOrders, field.id);
+  const eligibility = harvestEligibilityMessage(
+    farmerOrders,
+    field.id,
+    selectedHarvestDate,
+    harvestEntryCount
+  );
 
   const loadHarvestSummary = useCallback(async () => {
     if (!field?.id) return;
