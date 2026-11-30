@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, forwardRef, useRef, useImperativeHandle } from 'react';
+import React, { useState, useEffect, useCallback, forwardRef, useRef, useImperativeHandle, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, TextField, Paper, Checkbox, FormControlLabel, IconButton, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Chip, alpha } from '@mui/material';
 import { HomeWork, Cloud, LocalShipping, Close, Block, CloudQueue, Grain, DeviceThermostat, Compress, Air, Store } from '@mui/icons-material';
@@ -27,7 +27,7 @@ import './FarmMap.css';
 import weatherService from '../../services/weather';
 import WebcamPopup from '../Common/WebcamPopup';
 import { WEATHER_LEGEND_DATA } from './weatherLegendData';
-import { getHarvestProgressInfo as sharedGetHarvestProgressInfo, resolveHarvestDate as sharedResolveHarvestDate, formatHarvestDate as sharedFormatHarvestDate, parseHarvestDate as sharedParseHarvestDate, hasUpcomingHarvestOnRecord } from '../../utils/harvestProgress';
+import { getHarvestProgressInfo as sharedGetHarvestProgressInfo, resolveHarvestDate as sharedResolveHarvestDate, formatHarvestDate as sharedFormatHarvestDate, parseHarvestDate as sharedParseHarvestDate, hasUpcomingHarvestOnRecord, toHarvestYmd as sharedToHarvestYmd, getTodayYmdLocal as sharedGetTodayYmdLocal } from '../../utils/harvestProgress';
 import { getEstimatedDeliveryLeadDays, formatShippingLeadAfterHarvest } from '../../utils/fieldEstimatedDelivery';
 import {
   deliveryMatchesShippingDestinations,
@@ -46,6 +46,7 @@ import {
   productionAmountForField,
   formatTotalProductionWithUnit,
 } from '../../utils/fieldProductionUnits';
+import { formatSignedPercent } from '../../utils/farmerOrderHarvestDisplay';
 import {
   getFieldTotalAreaM2,
   areaDisplay,
@@ -53,6 +54,7 @@ import {
   fieldUnitQuantityToM2,
 } from '../../utils/fieldAreaDisplay';
 import { fieldBlocksDeletion } from '../../utils/fieldEditRestrictions';
+import { getEffectiveHarvestPricing } from '../../utils/harvestDatePricing';
 
 const OWM_LAYERS = [
   { id: 'none', label: 'None', Icon: Block },
@@ -180,7 +182,7 @@ const EnhancedFarmMap = forwardRef(({
   const [purchasedFarms, setPurchasedFarms] = useState(new Set());
   const [selectedShipping, setSelectedShipping] = useState(null);
   const [shippingError, setShippingError] = useState(false);
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState('1');
   const [insufficientFunds, setInsufficientFunds] = useState(false);
   const [selectedHarvestDate, setSelectedHarvestDate] = useState(null);
   const [productLocations, setProductLocations] = useState(new Map());
@@ -219,6 +221,7 @@ const EnhancedFarmMap = forwardRef(({
   const hasInitialFlyRef = useRef(false);
   const stablePurchasedIdsRef = useRef(new Set());
   const [purchasedProducts, setPurchasedProducts] = useState([]);
+  const [buyerMapVisiblePurchasedFieldIds, setBuyerMapVisiblePurchasedFieldIds] = useState(new Set());
   const [harvestAllocations, setHarvestAllocations] = useState([]);
   const [bursts, setBursts] = useState([]);
   const summaryBarRef = useRef(null);
@@ -250,6 +253,7 @@ const EnhancedFarmMap = forwardRef(({
     const id = prod.id ?? prod.field_id;
     if (id == null) return false;
     const key = String(id);
+    if (String(userType || '').toLowerCase() === 'buyer' && buyerMapVisiblePurchasedFieldIds.has(key)) return true;
     if (stablePurchasedIdsRef.current.has(id)) return true;
     if (purchasedFarms.has(id)) return true;
     if (purchasedProductIds.some((x) => String(x) === key)) return true;
@@ -258,7 +262,7 @@ const EnhancedFarmMap = forwardRef(({
     if (currentUser?.id && ownerId && String(ownerId) === String(currentUser.id)) return true;
     if (prod.is_own_field === true && currentUser?.id) return true;
     return false;
-  }, [purchasedFarms, purchasedProductIds, purchasedProducts, currentUser?.id]);
+  }, [buyerMapVisiblePurchasedFieldIds, purchasedFarms, purchasedProductIds, purchasedProducts, currentUser?.id, userType]);
 
   const isFieldOwnedByCurrentUser = useCallback((prod) => {
     if (!prod || !currentUser?.id) return false;
@@ -358,7 +362,7 @@ const EnhancedFarmMap = forwardRef(({
     });
 
     setSelectedShipping(null);
-    setQuantity(1);
+    setQuantity('1');
     setInsufficientFunds(false);
     setSelectedHarvestDate(null);
     setPopupTab('rent');
@@ -456,7 +460,10 @@ const EnhancedFarmMap = forwardRef(({
       return { label: 'No harvest date', color: '#94a3b8', icon: '📝', expired: false };
     }
 
-    const hDate = new Date(dateRaw);
+    const hDate = sharedParseHarvestDate(dateRaw);
+    if (!hDate) {
+      return { label: 'No harvest date', color: '#94a3b8', icon: '📝', expired: false };
+    }
     hDate.setHours(0, 0, 0, 0);
 
     const leadDays = getEstimatedDeliveryLeadDays(field, 2);
@@ -560,6 +567,10 @@ const EnhancedFarmMap = forwardRef(({
   const [webcamPopupOpen, setWebcamPopupOpen] = useState(false);
   const [selectedFarmForWebcam, setSelectedFarmForWebcam] = useState(null);
   const popupContentScrollRef = useRef(null);
+  const quantityValue = useMemo(() => {
+    const parsed = parseInt(quantity, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  }, [quantity]);
 
   useEffect(() => {
     if (!selectedProduct?.id) {
@@ -1008,14 +1019,7 @@ const EnhancedFarmMap = forwardRef(({
 
   const toISODate = useCallback((raw) => {
     if (!raw) return null;
-    if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) return raw.trim();
-    try {
-      const d = new Date(raw);
-      if (isNaN(d.getTime())) return typeof raw === 'string' ? raw : null;
-      return d.toISOString().slice(0, 10);
-    } catch {
-      return typeof raw === 'string' ? raw : null;
-    }
+    return sharedToHarvestYmd(raw) || (typeof raw === 'string' ? raw : null);
   }, []);
 
   useEffect(() => {
@@ -1264,6 +1268,60 @@ const EnhancedFarmMap = forwardRef(({
       return Number.isFinite(purchasedArea) && purchasedArea > 0 && hasActiveField;
     });
   }, [purchasedProducts, farms, canonicalizeCategory, harvestAllocations]);
+
+  const buyerYieldByFieldId = useMemo(() => {
+    const byField = new Map();
+    (harvestAllocations || []).forEach((allocation) => {
+      const fieldId = allocation?.field_id != null ? String(allocation.field_id) : '';
+      if (!fieldId) return;
+
+      const estimated = Number(allocation.estimated_kg) || 0;
+      const actual = Number(allocation.actual_kg) || 0;
+      const delta = Number(allocation.delta_kg) || (actual - estimated);
+      const harvestAtRaw = allocation?.harvest_at || allocation?.created_at || '';
+      const harvestTs = harvestAtRaw ? new Date(harvestAtRaw).getTime() : 0;
+      const prev = byField.get(fieldId);
+
+      if (!prev || harvestTs > prev.harvestTs) {
+        byField.set(fieldId, {
+          harvestTs,
+          estimated,
+          actual,
+          delta,
+        });
+        return;
+      }
+
+      if (harvestTs === prev.harvestTs) {
+        byField.set(fieldId, {
+          harvestTs,
+          estimated: prev.estimated + estimated,
+          actual: prev.actual + actual,
+          delta: prev.delta + delta,
+        });
+      }
+    });
+
+    const result = new Map();
+    byField.forEach((entry, fieldId) => {
+      if (!(entry.estimated > 0)) return;
+      const variancePercent = (entry.delta / entry.estimated) * 100;
+      const variancePercentText = formatSignedPercent(variancePercent);
+      if (!variancePercentText) return;
+      const tone =
+        variancePercent > 0
+          ? { color: '#15803d', bg: '#f0fdf4', border: '#86efac' }
+          : variancePercent < 0
+            ? { color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' }
+            : { color: '#475569', bg: '#f8fafc', border: '#cbd5e1' };
+      result.set(fieldId, {
+        variancePercent,
+        variancePercentText,
+        tone,
+      });
+    });
+    return result;
+  }, [harvestAllocations]);
   // const getCenterFromCoords = useCallback((coordinates) => {
   //   if (!coordinates || coordinates.length === 0) return [viewState.longitude, viewState.latitude];
   //   const lngs = coordinates.map(c => c[0]);
@@ -1403,6 +1461,73 @@ const EnhancedFarmMap = forwardRef(({
     // Only filter out if we have a valid number that is exactly 0
     return Number.isFinite(occupied) && occupied === 0;
   }, []);
+
+  const normalizeShippingMode = useCallback((raw) => {
+    const mode = String(raw || '').trim().toLowerCase();
+    if (mode === 'pickup') return 'pickup';
+    if (mode === 'delivery') return 'delivery';
+    return mode;
+  }, []);
+
+  const isBuyerDeliveryWindowStillOpen = useCallback((order, fieldLike = null) => {
+    const source = fieldLike ? { ...fieldLike, ...order } : order;
+    const leadDays = getEstimatedDeliveryLeadDays(source, 2);
+    const harvestRaw =
+      order?.selected_harvest_date ||
+      order?.order_selected_harvest_date ||
+      order?.harvest_date ||
+      order?.harvestDate;
+    const harvestDate = sharedParseHarvestDate(harvestRaw);
+    if (!harvestDate) return true;
+
+    const cutoff = new Date(harvestDate.getFullYear(), harvestDate.getMonth(), harvestDate.getDate());
+    cutoff.setDate(cutoff.getDate() + (Number.isFinite(leadDays) ? leadDays : 2));
+    const today = sharedParseHarvestDate(sharedGetTodayYmdLocal());
+    return !today || today.getTime() <= cutoff.getTime();
+  }, []);
+
+  const shouldKeepPurchasedFieldVisibleForBuyerOrder = useCallback((order, fieldLike = null) => {
+    const status = String(order?.status || '').trim().toLowerCase();
+    if (!status || ['cancelled', 'delivered', 'ended'].includes(status)) return false;
+    if (isActiveBuyerOrderStatus(status)) return true;
+
+    const mode = normalizeShippingMode(
+      order?.mode_of_shipping ||
+      order?.shipping_method ||
+      fieldLike?.mode_of_shipping ||
+      fieldLike?.shipping_method ||
+      fieldLike?.shipping_option
+    );
+
+    if (mode === 'pickup') {
+      // "Completed" means harvested and ready/awaiting pickup; once it is marked shipped, pickup is done.
+      return status === 'completed';
+    }
+
+    if (mode === 'delivery') {
+      if (status === 'shipped') return true;
+      if (status === 'completed') return isBuyerDeliveryWindowStillOpen(order, fieldLike);
+      return false;
+    }
+
+    return status === 'completed' || status === 'shipped';
+  }, [isBuyerDeliveryWindowStillOpen, normalizeShippingMode]);
+
+  const isBuyerPurchasedFieldVisibleOnMap = useCallback((field) => {
+    if (String(userType || '').toLowerCase() !== 'buyer') return false;
+    const key = String(field?.id ?? field?.field_id ?? '');
+    return Boolean(key) && buyerMapVisiblePurchasedFieldIds.has(key);
+  }, [buyerMapVisiblePurchasedFieldIds, userType]);
+
+  const shouldShowPurchasedMarkerVisuals = useCallback((field) => {
+    return isProductPurchased(field) || isBuyerPurchasedFieldVisibleOnMap(field);
+  }, [isProductPurchased, isBuyerPurchasedFieldVisibleOnMap]);
+
+  const shouldKeepFieldVisibleOnMap = useCallback((field) => {
+    if (!field || shouldFilterOutByOccupiedArea(field)) return false;
+    if (hasUpcomingHarvestOnRecord(field)) return true;
+    return isBuyerPurchasedFieldVisibleOnMap(field);
+  }, [shouldFilterOutByOccupiedArea, isBuyerPurchasedFieldVisibleOnMap]);
 
   const normalizeField = useCallback((f) => {
     const co = f.coordinates;
@@ -1590,8 +1715,8 @@ const EnhancedFarmMap = forwardRef(({
           src,
           x: baseX,
           y: baseY,
-          tx: targetX + (Math.random() * 40 - 20),
-          ty: targetY + (Math.random() * 10 - 5),
+          tx: targetPos ? targetX : targetX + (Math.random() * 40 - 20),
+          ty: targetPos ? targetY : targetY + (Math.random() * 10 - 5),
           px: popX,
           py: popY,
           mx: (baseX + targetX) / 2 + (Math.random() * 40 - 20),
@@ -1608,11 +1733,11 @@ const EnhancedFarmMap = forwardRef(({
           setBursts(prev => prev.map(p => p.id === id ? { ...p, stage: 'toBar' } : p));
         }, 1500);
         setTimeout(() => {
-          setBursts(prev => prev.map(p => p.id === id ? { ...p, stage: 'fall' } : p));
-        }, 2300);
+          setBursts(prev => prev.map(p => p.id === id ? { ...p, stage: 'land' } : p));
+        }, 2450);
         setTimeout(() => {
           setBursts(prev => prev.filter(p => p.id !== id));
-        }, 3200);
+        }, 3550);
       }, t);
     }
   }, [iconTargets]);
@@ -1685,29 +1810,13 @@ const EnhancedFarmMap = forwardRef(({
   // }, []);
 
   const isHarvestToday = useCallback((f) => {
-    const today = new Date();
-    const toDate = (val) => {
-      if (!val) return null;
-      const d = new Date(val);
-      if (!isNaN(d.getTime())) return d;
-      const s = String(val);
-      const parts = s.split(/[-/ ]/);
-      if (parts.length >= 3) {
-        const tryStr = `${parts[0]} ${parts[1]} ${parts[2]}`;
-        const d2 = new Date(tryStr);
-        if (!isNaN(d2.getTime())) return d2;
-      }
-      return null;
-    };
-    const sameDay = (a, b) => a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const todayYmd = sharedGetTodayYmdLocal();
     const list = Array.isArray(f.harvestDates) ? f.harvestDates : Array.isArray(f.harvest_dates) ? f.harvest_dates : [];
     for (const hd of list) {
-      const d = toDate(hd?.date || hd);
-      if (sameDay(d, today)) return true;
+      if (sharedToHarvestYmd(hd?.date || hd) === todayYmd) return true;
     }
     const single = f.harvest_date || f.harvestDate;
-    const d = toDate(single);
-    return sameDay(d, today);
+    return sharedToHarvestYmd(single) === todayYmd;
   }, []);
 
   const refreshHarvestGifOverlays = useCallback(() => {
@@ -1875,9 +1984,7 @@ const EnhancedFarmMap = forwardRef(({
 
     if (externalFields != null) {
       const normalizedExternal = externalFields.map(normalizeField);
-      const filteredExternal = normalizedExternal.filter(
-        (f) => !shouldFilterOutByOccupiedArea(f) && hasUpcomingHarvestOnRecord(f)
-      );
+      const filteredExternal = normalizedExternal.filter((f) => shouldKeepFieldVisibleOnMap(f));
       setFarms(normalizedExternal);
       setFilteredFarms(filteredExternal);
       setSelectedIcons(new Set());
@@ -1907,9 +2014,7 @@ const EnhancedFarmMap = forwardRef(({
           // In a full implementation, we would fetch user orders and rented fields from API
 
           // Set fields directly (buyer purchase stake is loaded separately from active orders)
-          const filteredFields = allFields.filter(
-            (f) => !shouldFilterOutByOccupiedArea(f) && hasUpcomingHarvestOnRecord(f)
-          );
+          const filteredFields = allFields.filter((f) => shouldKeepFieldVisibleOnMap(f));
           setFarms(allFields);
           setFilteredFarms(filteredFields);
 
@@ -1943,9 +2048,7 @@ const EnhancedFarmMap = forwardRef(({
           try {
             const response = await mockProductService.getProducts();
             const products = (response.data.products || []).map(normalizeField);
-            const filteredProducts = products.filter(
-              (f) => !shouldFilterOutByOccupiedArea(f) && hasUpcomingHarvestOnRecord(f)
-            );
+            const filteredProducts = products.filter((f) => shouldKeepFieldVisibleOnMap(f));
             setFarms(products);
             setFilteredFarms(filteredProducts);
             if (onFarmsLoad) {
@@ -1958,25 +2061,21 @@ const EnhancedFarmMap = forwardRef(({
       };
       loadFarms();
     }
-  }, [onFarmsLoad, externalFarms, externalFields, refreshTrigger, normalizeField, shouldFilterOutByOccupiedArea]);
+  }, [onFarmsLoad, externalFarms, externalFields, refreshTrigger, normalizeField, shouldKeepFieldVisibleOnMap]);
 
   useEffect(() => {
     if (farms && farms.length > 0) {
       lastNonEmptyFarmsRef.current = farms;
       
       // Check for fields with harvest date today and trigger animation
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      const todayYmd = sharedGetTodayYmdLocal();
       
       farms.forEach(farm => {
         const harvestDates = farm.harvest_dates || farm.harvestDates || [];
         const futureDates = helpers.getFutureHarvestDates(harvestDates);
         
         if (futureDates.length > 0) {
-          const hDate = new Date(futureDates[0].date);
-          hDate.setHours(0, 0, 0, 0);
-          
-          if (hDate.getTime() === today.getTime()) {
+          if (sharedToHarvestYmd(futureDates[0].date) === todayYmd) {
             // Harvest is today - trigger animation
             setHarvestingIds(prev => {
               const next = new Set(prev);
@@ -2018,11 +2117,9 @@ const EnhancedFarmMap = forwardRef(({
     let next;
     if (!searchQuery || searchQuery.trim() === '') {
       if (farms.length === 0 && lastNonEmptyFarmsRef.current.length > 0) {
-        next = lastNonEmptyFarmsRef.current.filter(
-          (f) => !shouldFilterOutByOccupiedArea(f) && hasUpcomingHarvestOnRecord(f)
-        );
+        next = lastNonEmptyFarmsRef.current.filter((f) => shouldKeepFieldVisibleOnMap(f));
       } else {
-        next = farms.filter((f) => !shouldFilterOutByOccupiedArea(f) && hasUpcomingHarvestOnRecord(f));
+        next = farms.filter((f) => shouldKeepFieldVisibleOnMap(f));
       }
       if (selectedIcons && selectedIcons.size > 0) {
         next = next.filter(f => {
@@ -2034,8 +2131,7 @@ const EnhancedFarmMap = forwardRef(({
     } else {
       const searchTerm = searchQuery.toLowerCase();
       next = farms.filter(farm => {
-        if (shouldFilterOutByOccupiedArea(farm)) return false;
-        if (!hasUpcomingHarvestOnRecord(farm)) return false;
+        if (!shouldKeepFieldVisibleOnMap(farm)) return false;
         return (
           farm.name?.toLowerCase().includes(searchTerm) ||
           farm.category?.toLowerCase().includes(searchTerm) ||
@@ -2061,7 +2157,7 @@ const EnhancedFarmMap = forwardRef(({
       return same ? prev : next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- externalFiltersKey not externalFilters to avoid loop.
-  }, [searchQuery, farms, selectedIcons, externalFiltersKey, shouldFilterOutByOccupiedArea, isProductPurchased]);
+  }, [searchQuery, farms, selectedIcons, externalFiltersKey, shouldKeepFieldVisibleOnMap, isProductPurchased]);
 
   // Apply header-provided category/subcategory filters. Only setState when result changed. Also applies search query so search + filters work together.
   useEffect(() => {
@@ -2075,6 +2171,7 @@ const EnhancedFarmMap = forwardRef(({
         if (shouldFilterOutByOccupiedArea(f)) return false;
 
         const isOwnField = f.owner_id === currentUser?.id || f.is_own_field === true;
+        const buyerKeepsVisible = isBuyerPurchasedFieldVisibleOnMap(f);
 
         // Check if field is fully occupied (non-owners cannot buy more)
         const totalArea = parseFloat(f.total_area || f.total_area_m2 || f.field_size || 0);
@@ -2082,9 +2179,9 @@ const EnhancedFarmMap = forwardRef(({
         const isFullyOccupied = totalArea > 0 && availableArea <= 0;
 
         // Hide from map when every scheduled harvest is in the past (including owner — manage in My fields)
-        if (!hasUpcomingHarvestOnRecord(f)) return false;
+        if (!hasUpcomingHarvestOnRecord(f) && !buyerKeepsVisible) return false;
 
-        if (!isOwnField && isFullyOccupied) return false;
+        if (!isOwnField && isFullyOccupied && !buyerKeepsVisible) return false;
 
         return true;
       });
@@ -2153,8 +2250,7 @@ const EnhancedFarmMap = forwardRef(({
     const catKeys = new Set(cats.map(toKey));
     const subKeys = new Set(subs.map(toKey));
     filtered = farms.filter(f => {
-      if (shouldFilterOutByOccupiedArea(f)) return false;
-      if (!hasUpcomingHarvestOnRecord(f)) return false;
+      if (!shouldKeepFieldVisibleOnMap(f)) return false;
       const cat = toKey(f.category);
       const sub = toKey(f.subcategory || f.product_name || f.productName);
       const catMatch = catKeys.size > 0 ? (catKeys.has(cat) || [...catKeys].some(k => cat.includes(k) || sub.includes(k))) : true;
@@ -2194,7 +2290,7 @@ const EnhancedFarmMap = forwardRef(({
       return same ? prev : filtered;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- externalFiltersKey not externalFilters to avoid loop.
-  }, [externalFiltersKey, farms, selectedIcons, shouldFilterOutByOccupiedArea, isProductPurchased, searchQuery]);
+  }, [externalFiltersKey, farms, selectedIcons, shouldFilterOutByOccupiedArea, shouldKeepFieldVisibleOnMap, isBuyerPurchasedFieldVisibleOnMap, isProductPurchased, searchQuery]);
 
   // const isPurchased = useCallback((productId) => {
   //   const farm = farms.find(f => f.id === productId);
@@ -2253,8 +2349,20 @@ const EnhancedFarmMap = forwardRef(({
     return 0;
   }, [fieldOrderStats, fieldOccupancy, occupancyByFieldId]);
 
-  const getAvailableArea = (prod) => {
+  const getAvailableArea = useCallback((prod) => {
     const key = String(prod?.id ?? prod?.field_id ?? '');
+    if (fieldOccupancy && String(fieldOccupancy.field_id) === key) {
+      const occAvailRaw = fieldOccupancy.available_m2;
+      const occAvailNum = typeof occAvailRaw === 'string' ? parseFloat(occAvailRaw) : occAvailRaw;
+      if (Number.isFinite(occAvailNum) && occAvailNum >= 0) return occAvailNum;
+    }
+
+    const cachedOcc = occupancyByFieldId[key];
+    if (cachedOcc?.available_m2 != null) {
+      const cachedAvailNum = parseFloat(cachedOcc.available_m2);
+      if (Number.isFinite(cachedAvailNum) && cachedAvailNum >= 0) return cachedAvailNum;
+    }
+
     const rented = fieldOrderStats.get(key)?.rented_area;
     const rentedNum = typeof rented === 'string' ? parseFloat(rented) : rented;
     const totalNum = getFieldTotalAreaM2(prod);
@@ -2269,7 +2377,70 @@ const EnhancedFarmMap = forwardRef(({
     if (Number.isFinite(totalNum) && Number.isFinite(occ)) return Math.max(0, totalNum - occ);
     if (availListed != null) return availListed;
     return 0;
-  };
+  }, [fieldOccupancy, occupancyByFieldId, fieldOrderStats, getOccupiedArea]);
+
+  const applyLocalOccupancyDelta = useCallback((product, deltaM2) => {
+    if (!product || !(deltaM2 > 0)) return;
+    const fieldId = String(product.id ?? product.field_id ?? '');
+    if (!fieldId) return;
+
+    const fieldRow = farms.find((f) => String(f.id) === fieldId);
+    const source = fieldRow || product;
+    const totalM2 = getFieldTotalAreaM2(source);
+    const baseOccupied = getOccupiedArea(source);
+    const nextOccupied = Number.isFinite(totalM2) && totalM2 > 0
+      ? Math.min(totalM2, Math.max(0, baseOccupied + deltaM2))
+      : Math.max(0, baseOccupied + deltaM2);
+    const nextAvailable = Number.isFinite(totalM2) && totalM2 > 0
+      ? Math.max(0, totalM2 - nextOccupied)
+      : Math.max(0, getAvailableArea(source) - deltaM2);
+
+    setFieldOrderStats((prev) => {
+      const next = new Map(prev);
+      const entry = next.get(fieldId) || { rented_area: 0, start_date: null, end_date: null };
+      next.set(fieldId, {
+        ...entry,
+        rented_area: Math.max(nextOccupied, (Number(entry.rented_area) || 0) + deltaM2),
+      });
+      return next;
+    });
+
+    const nextOccupancy = {
+      field_id: fieldId,
+      total_area_m2: Number.isFinite(totalM2) ? totalM2 : null,
+      occupied_total_m2: nextOccupied,
+      my_rented_m2: fieldOccupancy && String(fieldOccupancy.field_id) === fieldId
+        ? Math.max(0, (parseFloat(fieldOccupancy.my_rented_m2) || 0) + deltaM2)
+        : deltaM2,
+      others_rented_m2: fieldOccupancy && String(fieldOccupancy.field_id) === fieldId
+        ? Math.max(0, parseFloat(fieldOccupancy.others_rented_m2) || 0)
+        : Math.max(0, nextOccupied - deltaM2),
+      available_m2: nextAvailable,
+    };
+
+    setOccupancyByFieldId((prev) => ({ ...prev, [fieldId]: nextOccupancy }));
+    if (fieldOccupancy && String(fieldOccupancy.field_id) === fieldId) {
+      setFieldOccupancy(nextOccupancy);
+    }
+
+    const patchField = (row) => (
+      String(row?.id ?? row?.field_id ?? '') === fieldId
+        ? {
+            ...row,
+            occupied_total_m2: nextOccupied,
+            occupiedTotalM2: nextOccupied,
+            occupied_area: nextOccupied,
+            available_area: nextAvailable,
+            available_area_m2: nextAvailable,
+            available_m2: nextAvailable,
+          }
+        : row
+    );
+
+    setFarms((prev) => prev.map(patchField));
+    setFilteredFarms((prev) => prev.map(patchField));
+    setSelectedProduct((prev) => (prev && String(prev.id ?? prev.field_id ?? '') === fieldId ? patchField(prev) : prev));
+  }, [farms, fieldOccupancy, getAvailableArea, getOccupiedArea]);
 
   /** True when no m² can be rented/purchased (uses /occupancy when it matches this field, else product + aggregates). */
   const isFieldFullyOccupied = (product) => {
@@ -2672,11 +2843,7 @@ const EnhancedFarmMap = forwardRef(({
     if (items.length > 0) {
       const seen = new Set();
       const normalized = items.filter(it => {
-        const d = (() => {
-          if (!it?.date) return '';
-          try { const nd = new Date(it.date); if (!isNaN(nd.getTime())) return nd.toISOString().split('T')[0]; } catch { }
-          return typeof it.date === 'string' ? it.date : '';
-        })();
+        const d = sharedToHarvestYmd(it?.date) || (typeof it?.date === 'string' ? it.date : '');
         const k = `${d}|${(it?.label || '').trim().toLowerCase()}`;
         if (seen.has(k)) return false; seen.add(k); return true;
       });
@@ -2798,7 +2965,7 @@ const EnhancedFarmMap = forwardRef(({
         setInsufficientFunds(false);
         return;
       }
-      const qtyM2 = fieldUnitQuantityToM2(product, quantity);
+      const qtyM2 = fieldUnitQuantityToM2(product, quantityValue);
       if (qtyM2 > availableArea) {
         const availLabel = areaDisplay(product, availableArea).text;
         if (onNotification) onNotification(`Only ${availLabel} available. Reduce quantity to proceed.`, 'error');
@@ -2806,7 +2973,8 @@ const EnhancedFarmMap = forwardRef(({
         return;
       }
 
-      const totalCostInDollars = (product.price_per_m2 || 0.55) * qtyM2;
+      const activeHarvestPricing = getEffectiveHarvestPricing(product, selectedHarvestDate);
+      const totalCostInDollars = (activeHarvestPricing.pricePerM2 || 0.55) * qtyM2;
       // Convert dollars to coins using the same exchange rate the UI displays.
       // (Avoid hardcoded multipliers so "need/have" stays consistent.)
       const totalCostInCoins = Math.ceil(totalCostInDollars * (Number.isFinite(coinsPerUnit) ? coinsPerUnit : 10));
@@ -2850,7 +3018,7 @@ const EnhancedFarmMap = forwardRef(({
           crop_type: product.category || 'Mixed Crops',
           total_cost: totalCostInDollars,
           cost: totalCostInDollars,
-          price_per_unit: product.price || 0.55,
+          price_per_unit: activeHarvestPricing.sellingPrice || product.price || 0.55,
           monthly_rent: Math.round(totalCostInDollars / 6), // Assuming 6-month rental
           status: 'confirmed',
           start_date: new Date().toISOString(),
@@ -2990,7 +3158,7 @@ const EnhancedFarmMap = forwardRef(({
               const next = nextItem ? [...prev, nextItem] : prev;
               const seen = new Set();
               return next.filter(it => {
-                const d = (() => { if (!it?.date) return ''; try { const nd = new Date(it.date); if (!isNaN(nd.getTime())) return nd.toISOString().split('T')[0]; } catch { } return typeof it.date === 'string' ? it.date : ''; })();
+                const d = sharedToHarvestYmd(it?.date) || (typeof it?.date === 'string' ? it.date : '');
                 const k = `${d}|${(it?.label || '').trim().toLowerCase()}`;
                 if (seen.has(k)) return false; seen.add(k); return true;
               });
@@ -3011,7 +3179,7 @@ const EnhancedFarmMap = forwardRef(({
             selected_harvests: (() => {
               if (!selectedHarvestDate) return [];
               const it = { date: selectedHarvestDate.date, label: selectedHarvestDate.label };
-              const d = (() => { try { const nd = new Date(it.date); if (!isNaN(nd.getTime())) return nd.toISOString().split('T')[0]; } catch { } return typeof it.date === 'string' ? it.date : ''; })();
+              const d = sharedToHarvestYmd(it?.date) || (typeof it?.date === 'string' ? it.date : '');
               const s = new Set();
               return [{ date: d || it.date, label: (it.label || '').trim() }].filter(x => { const kk = `${x.date || ''}|${(x.label || '').trim().toLowerCase()}`; if (s.has(kk)) return false; s.add(kk); return true; });
             })(),
@@ -3019,9 +3187,10 @@ const EnhancedFarmMap = forwardRef(({
           }]);
         }
         stablePurchasedIdsRef.current.add(product.id);
-        triggerBurst(product, quantity);
+        applyLocalOccupancyDelta(product, qtyM2);
+        triggerBurst(product, quantityValue);
         setSelectedProduct(null);
-        setQuantity(1);
+        setQuantity('1');
         setInsufficientFunds(false);
         setSelectedHarvestDate(null);
 
@@ -3047,7 +3216,7 @@ const EnhancedFarmMap = forwardRef(({
               const sh = { date: o.selected_harvest_date || null, label: o.selected_harvest_label || null };
               const shs = Array.isArray(prev.selected_harvests) ? prev.selected_harvests : [];
               const added = sh.date || sh.label ? [...shs, sh] : shs;
-              const uniq = (() => { const s = new Set(); return added.filter(it => { const d = (() => { if (!it?.date) return ''; try { const nd = new Date(it.date); if (!isNaN(nd.getTime())) return nd.toISOString().split('T')[0]; } catch { } return typeof it.date === 'string' ? it.date : ''; })(); const k = `${d}|${(it?.label || '').trim().toLowerCase()}`; if (s.has(k)) return false; s.add(k); return true; }); })();
+              const uniq = (() => { const s = new Set(); return added.filter(it => { const d = sharedToHarvestYmd(it?.date) || (typeof it?.date === 'string' ? it.date : ''); const k = `${d}|${(it?.label || '').trim().toLowerCase()}`; if (s.has(k)) return false; s.add(k); return true; }); })();
               const createdAt = o.created_at || o.createdAt || null;
               const prevTs = prev.last_order_created_at ? new Date(prev.last_order_created_at).getTime() : -Infinity;
               const curTs = createdAt ? new Date(createdAt).getTime() : -Infinity;
@@ -3115,7 +3284,7 @@ const EnhancedFarmMap = forwardRef(({
         }
         setSelectedProduct(null);
         setInsufficientFunds(false);
-        setQuantity(1);
+        setQuantity('1');
       }
     } finally {
       buyNowInProgressRef.current = false;
@@ -3147,7 +3316,7 @@ const EnhancedFarmMap = forwardRef(({
       if (onNotification) onNotification('No area remaining to rent for this field.', 'error');
       return;
     }
-    const qtyM2Rent = fieldUnitQuantityToM2(product, quantity);
+    const qtyM2Rent = fieldUnitQuantityToM2(product, quantityValue);
     if (qtyM2Rent > availableArea) {
       if (onNotification) onNotification(`Only ${areaDisplay(product, availableArea).text} available. Reduce quantity to proceed.`, 'error');
       return;
@@ -3195,6 +3364,7 @@ const EnhancedFarmMap = forwardRef(({
       if (onNotification) {
         onNotification(`Rented ${areaDisplay(product, qtyM2Rent).text} of "${product.name || 'field'}" until ${endDate}.`, 'success');
       }
+      applyLocalOccupancyDelta(product, qtyM2Rent);
 
       // Notify buyer that chat with the field owner is now unlocked for this rental
       try {
@@ -3221,7 +3391,7 @@ const EnhancedFarmMap = forwardRef(({
         console.error('Rental chat unlock notification error:', e);
       }
       setSelectedProduct(null);
-      setQuantity(1);
+      setQuantity('1');
       if (onNotificationRefresh) onNotificationRefresh();
     } catch (e) {
       const msg = e.response?.data?.message || e.response?.data?.error || e.message || 'Failed to rent field';
@@ -3247,8 +3417,8 @@ const EnhancedFarmMap = forwardRef(({
 
   const handleResetFilters = useCallback(() => {
     setSelectedIcons(new Set());
-    setFilteredFarms(farms);
-  }, [farms]);
+    setFilteredFarms(farms.filter((f) => shouldKeepFieldVisibleOnMap(f)));
+  }, [farms, shouldKeepFieldVisibleOnMap]);
 
   useEffect(() => {
     const applyActiveStakeList = (list) => {
@@ -3256,6 +3426,11 @@ const EnhancedFarmMap = forwardRef(({
       setPurchasedProducts(active);
       setPurchasedFarms(new Set(active.map((p) => p.id).filter(Boolean)));
       stablePurchasedIdsRef.current = new Set(active.map((p) => p.id).filter(Boolean));
+    };
+
+    const applyBuyerMapVisibleFieldIds = (ids) => {
+      const next = new Set(Array.isArray(ids) ? ids.map((id) => String(id)) : []);
+      setBuyerMapVisiblePurchasedFieldIds(next);
     };
 
     const aggregateActiveBuyerOrders = (orders, farmsList) => {
@@ -3288,8 +3463,8 @@ const EnhancedFarmMap = forwardRef(({
             const d = (() => {
               if (!it?.date) return '';
               try {
-                const nd = new Date(it.date);
-                if (!isNaN(nd.getTime())) return nd.toISOString().split('T')[0];
+                const ymd = sharedToHarvestYmd(it?.date);
+                if (ymd) return ymd;
               } catch { /* ignore */ }
               return typeof it.date === 'string' ? it.date : '';
             })();
@@ -3367,27 +3542,43 @@ const EnhancedFarmMap = forwardRef(({
       return Array.from(byField.values());
     };
 
+    const collectBuyerMapVisibleFieldIds = (orders, farmsList) => {
+      const ids = new Set();
+      for (const o of orders) {
+        const fid = o.field_id || o.fieldId || o.field?.id;
+        if (!fid) continue;
+        const field = o.field || (farmsList || []).find((f) => String(f.id) === String(fid)) || {};
+        if (shouldKeepPurchasedFieldVisibleForBuyerOrder(o, field)) {
+          ids.add(String(fid));
+        }
+      }
+      return Array.from(ids);
+    };
+
     const loadPurchasedFromDb = async () => {
       if (!currentUser || !currentUser.id) {
         applyActiveStakeList([]);
+        applyBuyerMapVisibleFieldIds([]);
         return;
       }
       try {
         const res = await orderService.getBuyerOrdersWithFields(currentUser.id);
         const orders = Array.isArray(res?.data) ? res.data : res?.data?.orders || [];
         applyActiveStakeList(aggregateActiveBuyerOrders(orders, farms));
+        applyBuyerMapVisibleFieldIds(collectBuyerMapVisibleFieldIds(orders, farms));
       } catch (e) {
         try {
           const res2 = await orderService.getBuyerOrders();
-          const orders = res2?.data?.orders || [];
+          const orders = Array.isArray(res2?.data) ? res2.data : res2?.data?.orders || [];
           applyActiveStakeList(aggregateActiveBuyerOrders(orders, farms));
+          applyBuyerMapVisibleFieldIds(collectBuyerMapVisibleFieldIds(orders, farms));
         } catch {
-          /* ignore */
+          applyBuyerMapVisibleFieldIds([]);
         }
       }
     };
     loadPurchasedFromDb();
-  }, [currentUser, farms]);
+  }, [currentUser, farms, shouldKeepPurchasedFieldVisibleForBuyerOrder]);
 
   useEffect(() => {
     if (!Array.isArray(farms) || farms.length === 0) { setDeliveryTodayCards([]); return; }
@@ -4287,6 +4478,11 @@ const EnhancedFarmMap = forwardRef(({
               const spreadLngLat = fieldMarkerLngLatById.get(posKey);
               const markerLng = spreadLngLat ? spreadLngLat[0] : longitude;
               const markerLat = spreadLngLat ? spreadLngLat[1] : latitude;
+              const purchasedMarkerVisuals = shouldShowPurchasedMarkerVisuals(product);
+              const buyerYieldBadge =
+                String(userType || '').toLowerCase() === 'buyer'
+                  ? buyerYieldByFieldId.get(String(product.id ?? product.field_id ?? ''))
+                  : null;
 
               return (
                 <Marker
@@ -4296,7 +4492,7 @@ const EnhancedFarmMap = forwardRef(({
                   anchor="center"
                 >
                   <div style={{ position: 'relative', cursor: 'pointer', transition: 'all 0.3s ease' }} onClick={(e) => handleProductClick(e, product, [markerLng, markerLat])} >
-                    {(isProductPurchased(product) && showHarvestGifIds.has(product.id)) && (
+                    {(purchasedMarkerVisuals && showHarvestGifIds.has(product.id)) && (
                       <img
                         src={'/icons/effects/fric.gif'}
                         alt="Harvest celebration effect"
@@ -4331,7 +4527,7 @@ const EnhancedFarmMap = forwardRef(({
                         position: 'relative',
                         zIndex: 5,
                         border: product.isFarmerCreated ? '3px solid #4CAF50' : 'none',
-                        filter: isProductPurchased(product)
+                        filter: purchasedMarkerVisuals
                           ? 'brightness(1) drop-shadow(0 0 12px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 25px rgba(255, 255, 255, 0.7))'
                           : product.isFarmerCreated
                             ? 'brightness(1.1) drop-shadow(0 0 8px rgba(76, 175, 80, 0.6)) drop-shadow(0 0 16px rgba(76, 175, 80, 0.4))'
@@ -4340,7 +4536,7 @@ const EnhancedFarmMap = forwardRef(({
                         padding: '0',
                         transition: 'all 0.3s ease',
                         transformOrigin: 'center bottom',
-                        animation: isProductPurchased(product)
+                        animation: purchasedMarkerVisuals
                           ? 'glow-pulse-white 1.5s infinite, heartbeat 2s infinite'
                           : product.isFarmerCreated
                             ? 'glow-farmer-created 3s infinite'
@@ -4348,6 +4544,32 @@ const EnhancedFarmMap = forwardRef(({
                         ...(harvestingIds.has(product.id) ? { animation: 'harvest-bounce 700ms ease-in-out infinite' } : {})
                       }}
                     />
+                    {buyerYieldBadge && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: '50%',
+                          top: isMobile ? '-29px' : '-35px',
+                          transform: 'translateX(-50%)',
+                          pointerEvents: 'none',
+                          zIndex: 12,
+                          whiteSpace: 'nowrap',
+                          fontSize: isMobile ? '8px' : '10px',
+                          fontWeight: 800,
+                          lineHeight: 1.1,
+                          color: buyerYieldBadge.tone.color,
+                          background: buyerYieldBadge.tone.bg,
+                          border: `1px solid ${buyerYieldBadge.tone.border}`,
+                          borderRadius: '999px',
+                          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.18)',
+                          padding: isMobile ? '2px 6px' : '3px 8px',
+                          textShadow: '0 1px 0 rgba(255,255,255,0.7)',
+                        }}
+                        title={`Yield ${buyerYieldBadge.variancePercentText}`}
+                      >
+                        Yield {buyerYieldBadge.variancePercentText}
+                      </div>
+                    )}
                     {(() => {
                       if (!showMapOccupancyOverlay(product)) return null;
                       const total = getFieldTotalAreaM2(product);
@@ -4416,7 +4638,7 @@ const EnhancedFarmMap = forwardRef(({
                         </svg>
                       );
                     })()}
-                    {(isProductPurchased(product) && isHarvestWithinGrace(product, 4)) && (() => {
+                    {(purchasedMarkerVisuals && isHarvestWithinGrace(product, 4)) && (() => {
                       const modes = getShippingModes(product).map(m => (m || '').toLowerCase());
                       const mode = modes.includes('pickup') ? 'pickup' : (modes.includes('delivery') ? 'delivery' : null);
                       return mode ? addShippingOrbit(product, mode) : null;
@@ -4945,28 +5167,17 @@ const EnhancedFarmMap = forwardRef(({
                               let harvestDateDisplay = '';
                               let daysLeft = null;
                               if (dateRaw) {
-                                try {
-                                  const parsed = new Date(dateRaw);
-                                  // eslint-disable-next-line no-restricted-globals
-                                  if (!isNaN(parsed)) {
-                                    harvestDateDisplay = parsed.toLocaleDateString(undefined, {
-                                      year: 'numeric',
-                                      month: 'short',
-                                      day: 'numeric',
-                                    });
-                                    const today = new Date();
-                                    today.setHours(0, 0, 0, 0);
-                                    parsed.setHours(0, 0, 0, 0);
-                                    const diffTime = parsed.getTime() - today.getTime();
-                                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                                    if (diffDays >= 0) {
-                                      daysLeft = diffDays;
-                                    }
-                                  } else {
-                                    harvestDateDisplay = String(dateRaw);
+                                harvestDateDisplay = sharedFormatHarvestDate(dateRaw);
+                                const parsed = sharedParseHarvestDate(dateRaw);
+                                const today = sharedParseHarvestDate(sharedGetTodayYmdLocal());
+                                if (parsed && today) {
+                                  today.setHours(0, 0, 0, 0);
+                                  parsed.setHours(0, 0, 0, 0);
+                                  const diffTime = parsed.getTime() - today.getTime();
+                                  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                                  if (diffDays >= 0) {
+                                    daysLeft = diffDays;
                                   }
-                                } catch {
-                                  harvestDateDisplay = String(dateRaw);
                                 }
                               }
 
@@ -5151,7 +5362,7 @@ const EnhancedFarmMap = forwardRef(({
         </div>
       )}
 
-      <div ref={burstsLayerRef} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 999 }}>
+      <div ref={burstsLayerRef} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1002 }}>
         {bursts.map(p => (
           <img
             key={p.id}
@@ -5169,15 +5380,15 @@ const EnhancedFarmMap = forwardRef(({
                   ? `translate(${p.mx - p.x}px, ${p.my - p.y}px) scale(1.15) rotate(${(p.rot || 0) / 2}deg)`
                   : p.stage === 'toBar'
                     ? `translate(${p.tx - p.x}px, ${p.ty - p.y}px) scale(0.82) rotate(${(p.rot || 0) / 3}deg)`
-                    : `translate(${p.tx - p.x}px, ${p.ty - p.y + 10}px) scale(0.62) rotate(0deg)`,
-              opacity: p.stage === 'pop' ? 1 : p.stage === 'toMid' ? 0.95 : p.stage === 'toBar' ? 0.88 : 0.7,
+                    : `translate(${p.tx - p.x}px, ${p.ty - p.y}px) scale(0.54) rotate(0deg)`,
+              opacity: p.stage === 'pop' ? 1 : p.stage === 'toMid' ? 0.95 : p.stage === 'toBar' ? 0.9 : 0.3,
               transition: p.stage === 'pop'
                 ? 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 650ms ease'
                 : p.stage === 'toMid'
                   ? 'transform 850ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 850ms ease'
                   : p.stage === 'toBar'
                     ? 'transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 900ms ease'
-                    : 'transform 600ms ease-out, opacity 600ms ease-out'
+                    : 'transform 700ms ease-out, opacity 700ms ease-out'
             }}
           />
         ))}
@@ -5933,7 +6144,12 @@ const EnhancedFarmMap = forwardRef(({
                                   >
                                     {validDates.map((hd, idx) => (
                                       <option key={idx} value={hd.date}>
-                                        {formatDate(hd.date)}{hd.label ? ` - ${hd.label}` : ''}
+                                        {`${formatDate(hd.date)}${hd.label ? ` - ${hd.label}` : ''}${
+                                          (() => {
+                                            const pricing = getEffectiveHarvestPricing(selectedProduct, hd);
+                                            return pricing.usesSharedPrice ? '' : ` - $${pricing.sellingPrice.toFixed(2)}`;
+                                          })()
+                                        }`}
                                       </option>
                                     ))}
                                   </select>
@@ -6083,7 +6299,7 @@ const EnhancedFarmMap = forwardRef(({
                           <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                               <button
-                                onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                                onClick={() => setQuantity(String(Math.max(1, quantityValue - 1 || 1)))}
                                 style={{
                                   width: isMobile ? '20px' : '24px',
                                   height: isMobile ? '20px' : '24px',
@@ -6098,16 +6314,24 @@ const EnhancedFarmMap = forwardRef(({
                                 −
                               </button>
                               <input
-                                type="number"
-                                min="1"
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
                                 value={quantity}
                                 onChange={(e) => {
-                                  const value = parseInt(e.target.value) || 1;
-                                  setQuantity(Math.max(1, value));
+                                  const nextValue = e.target.value.replace(/[^\d]/g, '');
+                                  setQuantity(nextValue);
                                   setInsufficientFunds(false);
                                 }}
+                                onBlur={() => {
+                                  if (!quantityValue) {
+                                    setQuantity('1');
+                                    return;
+                                  }
+                                  setQuantity(String(quantityValue));
+                                }}
                                 style={{
-                                  width: isMobile ? '32px' : '40px',
+                                  width: isMobile ? '52px' : '72px',
                                   height: isMobile ? '20px' : '24px',
                                   fontSize: isMobile ? '10px' : '12px',
                                   fontWeight: 600,
@@ -6116,11 +6340,12 @@ const EnhancedFarmMap = forwardRef(({
                                   borderRadius: '3px',
                                   backgroundColor: '#fff',
                                   color: '#212529',
-                                  outline: 'none'
+                                  outline: 'none',
+                                  padding: '0 6px'
                                 }}
                               />
                               <button
-                                onClick={() => setQuantity(quantity + 1)}
+                                onClick={() => setQuantity(String(quantityValue > 0 ? quantityValue + 1 : 1))}
                                 style={{
                                   width: isMobile ? '20px' : '24px',
                                   height: isMobile ? '20px' : '24px',
@@ -6148,13 +6373,13 @@ const EnhancedFarmMap = forwardRef(({
                             <div style={{ fontSize: isMobile ? '10px' : '12px', color: '#6c757d', fontWeight: 500 }}>
                               Rate {productionRateDisplay(selectedProduct).text}
                             </div>
-                            {quantity > 0 && (() => {
-                              const estM2 = fieldUnitQuantityToM2(selectedProduct, quantity);
+                            {quantityValue > 0 && (() => {
+                              const estM2 = fieldUnitQuantityToM2(selectedProduct, quantityValue);
                               const estHarvest = productionAmountForField(selectedProduct, estM2);
                               if (!(estHarvest > 0)) return null;
                               return (
                                 <div style={{ fontSize: isMobile ? '9px' : '11px', color: '#059669', fontWeight: 700, marginTop: 3 }}>
-                                  Estimated production (your {quantity} {areaDisplay(selectedProduct).unit}):{' '}
+                                  Estimated production (your {quantityValue} {areaDisplay(selectedProduct).unit}):{' '}
                                   {formatTotalProductionWithUnit(
                                     estHarvest,
                                     selectedProduct.total_production_unit || selectedProduct.totalProductionUnit
@@ -6412,8 +6637,9 @@ const EnhancedFarmMap = forwardRef(({
 
                           {/* Total Price – rent disabled, buy only */}
                           {(() => {
-                            const totalCostInDollars = (parseFloat(selectedProduct.price_per_m2) || parseFloat(selectedProduct.price) || 0)
-                              * fieldUnitQuantityToM2(selectedProduct, quantity);
+                            const activeHarvestPricing = getEffectiveHarvestPricing(selectedProduct, selectedHarvestDate);
+                            const totalCostInDollars = (activeHarvestPricing.pricePerM2 || parseFloat(selectedProduct.price_per_m2) || parseFloat(selectedProduct.price) || 0)
+                              * fieldUnitQuantityToM2(selectedProduct, quantityValue);
                             const totalCostInCoins = Math.ceil(totalCostInDollars * coinsPerUnit);
                             return (
                               <>
@@ -6453,10 +6679,11 @@ const EnhancedFarmMap = forwardRef(({
                             const isRent = purchaseMode === 'rent';
                             const rentPricePerMonth = parseFloat(selectedProduct.rent_price_per_month) || 0;
                             const months = rentDuration === 'monthly' ? 1 : rentDuration === 'quarterly' ? 3 : 12;
-                            const qtyM2Ui = fieldUnitQuantityToM2(selectedProduct, quantity);
+                            const qtyM2Ui = fieldUnitQuantityToM2(selectedProduct, quantityValue);
+                            const activeHarvestPricing = getEffectiveHarvestPricing(selectedProduct, selectedHarvestDate);
                             const totalCostInDollars = isRent && rentPricePerMonth > 0
                               ? rentPricePerMonth * qtyM2Ui * months
-                              : ((parseFloat(selectedProduct.price_per_m2) || parseFloat(selectedProduct.price) || 0) * qtyM2Ui);
+                              : ((activeHarvestPricing.pricePerM2 || parseFloat(selectedProduct.price_per_m2) || parseFloat(selectedProduct.price) || 0) * qtyM2Ui);
                             const totalCostInCoins = Math.ceil(totalCostInDollars * coinsPerUnit);
                             const shortfall = totalCostInCoins - userCoins;
                             return (

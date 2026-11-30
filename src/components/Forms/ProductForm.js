@@ -28,7 +28,6 @@ const ProductForm = ({ open, onClose, onSubmit, fields, categories = [], product
     suggested_price: '',
     production_rate_per_area: '',
     virtual_rent_cost: '',
-    app_fees: '',
     area_virtual_rent_price: '',
   });
 
@@ -45,7 +44,6 @@ const ProductForm = ({ open, onClose, onSubmit, fields, categories = [], product
         suggested_price: product.suggested_price || '',
         production_rate_per_area: product.production_rate_per_area || '',
         virtual_rent_cost: product.virtual_rent_cost || '',
-        app_fees: product.app_fees || '',
         area_virtual_rent_price: product.area_virtual_rent_price || '',
       });
     } else {
@@ -60,7 +58,6 @@ const ProductForm = ({ open, onClose, onSubmit, fields, categories = [], product
         suggested_price: '',
         production_rate_per_area: '',
         virtual_rent_cost: '',
-        app_fees: '',
         area_virtual_rent_price: '',
       });
     }

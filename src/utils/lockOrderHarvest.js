@@ -1,3 +1,5 @@
+import { toHarvestYmd } from './harvestProgress';
+
 /**
  * Keep order/rental UI bound to the order's own harvest selection.
  * Never inherit a field's live harvest_dates after list-again (new season).
@@ -11,12 +13,7 @@ export function orderHarvestYmd(orderOrRow) {
     orderOrRow.delivery_date ??
     null;
   if (raw == null || raw === '') return null;
-  const s = String(raw).trim();
-  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (m) return m[1];
-  const d = new Date(s);
-  if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-  return null;
+  return toHarvestYmd(raw);
 }
 
 /**

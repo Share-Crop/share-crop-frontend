@@ -3,6 +3,7 @@
 import { inferQuantitySellPercentFromField } from './fieldSellPercent';
 import { areaDisplay, priceAreaDisplay } from './fieldAreaDisplay';
 import { productionRateDisplay } from './fieldProductionUnits';
+import { normalizeHarvestDateList } from './harvestDatePricing';
 
 export const normalizeAreaUnit = (raw) => {
   const u = String(raw || '').trim().toLowerCase();
@@ -66,13 +67,12 @@ export function mapFieldFromApi(raw, currentUserId) {
   const totalProduction = typeof raw.total_production === 'string' ? parseFloat(raw.total_production) : (raw.total_production ?? 0);
   const distributionPrice = typeof raw.distribution_price === 'string' ? parseFloat(raw.distribution_price) : (raw.distribution_price ?? 0);
   const retailPrice = typeof raw.retail_price === 'string' ? parseFloat(raw.retail_price) : (raw.retail_price ?? 0);
-  const appFees = typeof raw.app_fees === 'string' ? parseFloat(raw.app_fees) : (raw.app_fees ?? 0);
   const potentialIncome = typeof raw.potential_income === 'string' ? parseFloat(raw.potential_income) : (raw.potential_income ?? 0);
   const quantity = typeof raw.quantity === 'string' ? parseFloat(raw.quantity) : (raw.quantity ?? 0);
   const occupiedM2 = Math.max(0, totalAreaM2 - availableAreaM2);
   const progress = totalAreaM2 > 0 ? Math.round((occupiedM2 / totalAreaM2) * 100) : 0;
-  const harvestDates = Array.isArray(raw.harvest_dates)
-    ? raw.harvest_dates.map((h) => (typeof h === 'object' && h?.date != null ? { date: h.date, label: h.label || '' } : { date: h, label: '' }))
+  const harvestDates = Array.isArray(raw.harvest_dates ?? raw.harvestDates)
+    ? normalizeHarvestDateList(raw.harvest_dates ?? raw.harvestDates)
     : [];
   const shippingOption = raw.shipping_option || '';
   const shippingModes = shippingOption ? shippingOption.split(/[,/]/).map((s) => s.trim()).filter(Boolean) : [];
@@ -113,7 +113,6 @@ export function mapFieldFromApi(raw, currentUserId) {
     total_production_unit: raw.total_production_unit,
     distribution_price: distributionPrice,
     retail_price: retailPrice,
-    app_fees: appFees,
     potential_income: potentialIncome,
     quantity,
     quantity_sell_percent: raw.quantity_sell_percent != null ? parseFloat(raw.quantity_sell_percent) : null,
@@ -156,9 +155,7 @@ export function fieldToFormInitialData(raw) {
   const coords = Array.isArray(raw.coordinates) ? raw.coordinates : [];
   const lng = coords[0] != null ? Number(coords[0]) : '';
   const lat = coords[1] != null ? Number(coords[1]) : '';
-  const harvestDates = Array.isArray(raw.harvest_dates)
-    ? raw.harvest_dates.map((h) => (typeof h === 'object' && h != null ? { date: h.date ?? '', label: h.label ?? '' } : { date: h ?? '', label: '' }))
-    : [{ date: '', label: '' }];
+  const harvestDates = normalizeHarvestDateList(raw.harvest_dates ?? raw.harvestDates);
   return {
     ...raw,
     quantity_sell_percent: raw.quantity_sell_percent ?? raw.quantitySellPercent,
@@ -256,7 +253,6 @@ export function mapRentalFromApi(r, linkedField = null) {
     total_production_unit: r.total_production_unit || linkedField?.total_production_unit,
     distribution_price: parseFloat(r.distribution_price) || 0,
     retail_price: parseFloat(r.retail_price) || 0,
-    app_fees: parseFloat(r.app_fees) || 0,
     potential_income: parseFloat(r.potential_income) || 0,
     quantity: userQuantity,
     production_rate: r.production_rate,

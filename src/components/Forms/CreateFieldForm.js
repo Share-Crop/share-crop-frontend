@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -27,6 +27,9 @@ import {
   ToggleButtonGroup,
   Stack,
 } from '@mui/material';
+import dayjs from 'dayjs';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DatePicker, LocalizationProvider, PickersDay } from '@mui/x-date-pickers';
 
 import {
   Close,
@@ -65,7 +68,12 @@ import {
   usdPerProductionUnitSuffix,
   productionUnitLabel,
 } from '../../utils/fieldProductionUnits';
-import { fieldHasOngoingPurchase, normalizeOrdersArray } from '../../utils/fieldEditRestrictions';
+import {
+  fieldHasOngoingPurchase,
+  normalizeOrdersArray,
+  getFieldIdForOrderMatching,
+  orderStatusBlocksFieldOrFarmDelete,
+} from '../../utils/fieldEditRestrictions';
 import { inferQuantitySellPercentFromField, derivedSellQuantityFromPercent } from '../../utils/fieldSellPercent';
 import { toM2 } from '../../utils/rentedFieldModels';
 import { orderService } from '../../services/orders';
@@ -80,6 +88,13 @@ import {
 } from '../../utils/shippingDestinations';
 import ShippingCityAutocomplete from './ShippingCityAutocomplete';
 import ShippingStateAutocomplete from './ShippingStateAutocomplete';
+import { getTodayYmdLocal, toHarvestYmd } from '../../utils/harvestProgress';
+import {
+  normalizeHarvestDateList,
+  normalizeHarvestDateEntry,
+  serializeHarvestDateList,
+  harvestDateUsesSharedPrice,
+} from '../../utils/harvestDatePricing';
 
 /** Numeric inputs that must not go negative (field size, pricing, rent). */
 const NON_NEGATIVE_NUMERIC_FIELDS = new Set([
@@ -107,6 +122,18 @@ function clampNonNegativeNumericInput(value) {
   const n = parseFloat(s);
   if (!Number.isNaN(n) && n < 0) return '';
   return s;
+}
+
+function emptyHarvestDateRow() {
+  return { date: '', label: '', keepSamePrice: true, sellingPrice: '' };
+}
+
+function normalizeHarvestDateRowsForForm(list) {
+  return normalizeHarvestDateList(list).map((entry, index) => (
+    index === 0
+      ? { ...entry, keepSamePrice: true, sellingPrice: '' }
+      : entry
+  ));
 }
 
 // Custom hook for mobile detection
@@ -559,31 +586,52 @@ const formatFieldAreaUnitLabel = (unit) => {
 // Helper to format date for input fields (yyyy-MM-dd format)
 const formatDateForInput = (dateStr) => {
   if (!dateStr) return '';
-  try {
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return '';
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  } catch {
-    return '';
-  }
-};
-
-/** yyyy-MM-dd for local calendar "today" (same basis as native date inputs). */
-const getTodayYmdLocal = () => {
-  const t = new Date();
-  const y = t.getFullYear();
-  const m = String(t.getMonth() + 1).padStart(2, '0');
-  const d = String(t.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return toHarvestYmd(dateStr) || '';
 };
 
 /** True if ymd string (yyyy-MM-dd) is strictly before local today. */
 const isYmdBeforeLocalToday = (ymd) => {
   if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
   return ymd < getTodayYmdLocal();
+};
+
+const HarvestCalendarDay = ({ blockedDateSet, day, outsideCurrentMonth, disabled, sx, ...other }) => {
+  const dayYmd = dayjs(day).format('YYYY-MM-DD');
+  const isBlocked = !outsideCurrentMonth && blockedDateSet?.has(dayYmd);
+
+  return (
+    <PickersDay
+      {...other}
+      day={day}
+      outsideCurrentMonth={outsideCurrentMonth}
+      disabled={disabled || isBlocked}
+      sx={[
+        ...(Array.isArray(sx) ? sx : [sx]).filter(Boolean),
+        isBlocked ? {
+          position: 'relative',
+          color: '#94a3b8',
+          '&::before, &::after': {
+            content: '""',
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            width: 18,
+            height: 1.5,
+            borderRadius: 999,
+            backgroundColor: '#ef4444',
+            transformOrigin: 'center',
+            pointerEvents: 'none',
+          },
+          '&::before': {
+            transform: 'translate(-50%, -50%) rotate(45deg)',
+          },
+          '&::after': {
+            transform: 'translate(-50%, -50%) rotate(-45deg)',
+          },
+        } : null,
+      ]}
+    />
+  );
 };
 
 const CreateFieldForm = ({
@@ -631,6 +679,22 @@ const CreateFieldForm = ({
     [ordersList, fetchedOrdersForLock]
   );
 
+  const editingFieldId = useMemo(
+    () => (editMode ? getFieldIdForOrderMatching(initialData) : null),
+    [editMode, initialData]
+  );
+
+  const blockingOrdersForField = useMemo(() => {
+    if (!editMode || editingFieldId == null) return [];
+    const fid = String(editingFieldId).trim();
+    if (!fid) return [];
+    return ordersForCommercialLock.filter((order) => {
+      if (!orderStatusBlocksFieldOrFarmDelete(order?.status)) return false;
+      const orderFieldId = order?.field_id ?? order?.fieldId ?? order?.field?.id ?? order?.field?._id;
+      return orderFieldId != null && String(orderFieldId).trim() === fid;
+    });
+  }, [editMode, editingFieldId, ordersForCommercialLock]);
+
   const lockCommercial =
     Boolean(editMode && restrictCommercialEdits) ||
     Boolean(editMode && initialData && fieldHasOngoingPurchase(initialData, ordersForCommercialLock));
@@ -659,9 +723,8 @@ const CreateFieldForm = ({
     potentialIncome: '', // Calculated
     virtualProductionRate: '',
     virtualCostPerUnit: '', // Calculated from distributionPrice
-    appFees: '', // Calculated (5%)
     userAreaVirtualRentPrice: '', // Calculated from sellingPrice
-    harvestDates: [{ date: '', label: '' }],
+    harvestDates: [emptyHarvestDateRow()],
     shippingOption: 'Both',
     estimatedDeliveryDays: '',
     deliveryCharges: [{ upto: '', amount: '' }],
@@ -678,6 +741,30 @@ const CreateFieldForm = ({
     rent_duration_yearly: false,
     totalProductionUnit: 'kg',
   });
+
+  const lockedHarvestDateSet = useMemo(() => {
+    const out = new Set();
+    blockingOrdersForField.forEach((order) => {
+      const ymd = toHarvestYmd(order?.selected_harvest_date);
+      if (ymd) out.add(ymd);
+    });
+    return out;
+  }, [blockingOrdersForField]);
+
+  const hasBlockingOrderWithoutHarvestDate = useMemo(
+    () => blockingOrdersForField.some((order) => !toHarvestYmd(order?.selected_harvest_date)),
+    [blockingOrdersForField]
+  );
+
+  const baseSellingPriceLocked = useMemo(() => {
+    if (!editMode || !lockCommercial) return false;
+    if (hasBlockingOrderWithoutHarvestDate) return true;
+    return normalizeHarvestDateRowsForForm(formData.harvestDates).some((entry) => (
+      entry.date &&
+      lockedHarvestDateSet.has(entry.date) &&
+      harvestDateUsesSharedPrice(entry)
+    ));
+  }, [editMode, lockCommercial, hasBlockingOrderWithoutHarvestDate, formData.harvestDates, lockedHarvestDateSet]);
 
   const [categoryData, setCategoryData] = useState(FIELD_CATEGORY_DATA);
   const [categoryRequestOpen, setCategoryRequestOpen] = useState(false);
@@ -703,6 +790,7 @@ const CreateFieldForm = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [galleryUploading, setGalleryUploading] = useState(false);
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const [openHarvestDateIndex, setOpenHarvestDateIndex] = useState(null);
 
   const fieldAreaUnit = normalizeAreaUnit(formData.fieldSizeUnit);
   const productionPerAreaSuffix = perAreaUnitSuffixWithFieldArea(formData.totalProductionUnit, fieldAreaUnit);
@@ -721,23 +809,11 @@ const CreateFieldForm = ({
     const suggested = (distPrice + retPrice) / 2;
     const distPricePerFieldUnit = distPrice * prodPerArea;
     const scPricePerFieldUnit = scPrice * prodPerArea;
-    const potential = amountToSell * scPrice;
-    const fees = potential * 0.05;
-
     setFormData(prev => {
       const nextSuggested = suggested.toFixed(2);
-      // Prefill selling price from suggested when empty or still matching the previous suggestion
-      const shouldSyncSelling =
-        !lockCommercial &&
-        nextSuggested !== '0.00' &&
-        (!prev.sellingPrice ||
-          prev.sellingPrice === '' ||
-          prev.sellingPrice === prev.suggestedPrice);
-      const nextSelling = shouldSyncSelling ? nextSuggested : prev.sellingPrice;
-      const nextSc = parseFloat(nextSelling) || 0;
+      const nextSc = parseFloat(prev.sellingPrice) || 0;
       const nextScPerUnit = (nextSc * prodPerArea).toFixed(3);
       const nextPotential = (amountToSell * nextSc).toFixed(2);
-      const nextFees = (amountToSell * nextSc * 0.05).toFixed(2);
 
       // Only update if values actually changed to avoid infinite loops
       if (
@@ -745,9 +821,7 @@ const CreateFieldForm = ({
         prev.suggestedPrice === nextSuggested &&
         prev.virtualCostPerUnit === distPricePerFieldUnit.toFixed(3) &&
         prev.userAreaVirtualRentPrice === nextScPerUnit &&
-        prev.potentialIncome === nextPotential &&
-        prev.appFees === nextFees &&
-        prev.sellingPrice === nextSelling
+        prev.potentialIncome === nextPotential
       ) {
         return prev;
       }
@@ -757,10 +831,8 @@ const CreateFieldForm = ({
         productionPerArea: prodPerArea.toFixed(3),
         suggestedPrice: nextSuggested,
         virtualCostPerUnit: distPricePerFieldUnit.toFixed(3),
-        sellingPrice: nextSelling,
         userAreaVirtualRentPrice: nextScPerUnit,
         potentialIncome: nextPotential,
-        appFees: nextFees,
       };
     });
   }, [formData.totalProduction, formData.totalProductionUnit, formData.fieldSize, formData.fieldSizeUnit, formData.distributionPrice, formData.retailPrice, formData.sellingPrice, formData.sellingAmount, lockCommercial]);
@@ -768,10 +840,11 @@ const CreateFieldForm = ({
   useEffect(() => {
     if (!open) {
       farmDetailCacheRef.current.clear();
+      setOpenHarvestDateIndex(null);
     }
   }, [open]);
 
-  // Load farm defaults when a farm is selected (harvest dates, location, etc.) — field size is independent of farm area.
+  // Load non-harvest farm defaults when a farm is selected — harvest dates must be chosen manually in this form.
   useEffect(() => {
     const loadFarmDefaults = async () => {
       if (formData.farmId) {
@@ -796,32 +869,6 @@ const CreateFieldForm = ({
         if (farm) {
           setFormData(prev => {
             const updates = {};
-
-            // Auto-fill harvest dates from farm (only in create mode, if empty)
-            if (!editMode && (!prev.harvestDates || prev.harvestDates.length === 0 || !prev.harvestDates[0]?.date)) {
-              const farmHarvestDates = [];
-              // Handle array format
-              if (farm.harvest_dates && Array.isArray(farm.harvest_dates) && farm.harvest_dates.length > 0) {
-                farm.harvest_dates.forEach(h => {
-                  if (h.date) {
-                    farmHarvestDates.push({ date: h.date, label: h.label || '' });
-                  }
-                });
-              }
-              // Handle single date format (harvest_date)
-              if (farm.harvest_date && farmHarvestDates.length === 0) {
-                farmHarvestDates.push({ date: farm.harvest_date, label: '' });
-              }
-              if (farmHarvestDates.length > 0) {
-                const futureHarvests = farmHarvestDates.filter((h) => {
-                  const ymd = formatDateForInput(h.date);
-                  return ymd && !isYmdBeforeLocalToday(ymd);
-                });
-                if (futureHarvests.length > 0) {
-                  updates.harvestDates = futureHarvests;
-                }
-              }
-            }
             
             // Auto-fill webcam from farm (only in create mode, if empty)
             if (!editMode && !prev.webcamUrl && farm.webcam_url) {
@@ -1085,9 +1132,9 @@ const CreateFieldForm = ({
         longitude: initialData.coordinates?.[0] || initialData.longitude || '',
         hasWebcam: initialData.has_webcam || !!initialData.webcam_url,
         webcamUrl: initialData.webcam_url || initialData.webcamUrl || '',
-        harvestDates: Array.isArray(initialData.harvest_dates) ? initialData.harvest_dates :
-          Array.isArray(initialData.harvestDates) ? initialData.harvestDates :
-            [{ date: '', label: '' }],
+        harvestDates: normalizeHarvestDateRowsForForm(
+          Array.isArray(initialData.harvest_dates) ? initialData.harvest_dates : initialData.harvestDates
+        ),
         shippingOption: initialData.shipping_option || 'Standard Delivery',
         deliveryCharges: Array.isArray(initialData.delivery_charges) ? initialData.delivery_charges :
           Array.isArray(initialData.deliveryCharges) ? initialData.deliveryCharges :
@@ -1196,9 +1243,8 @@ const CreateFieldForm = ({
         retailPrice: '',
         virtualProductionRate: '',
         virtualCostPerUnit: '',
-        appFees: '',
         userAreaVirtualRentPrice: '',
-        harvestDates: [{ date: '', label: '' }],
+        harvestDates: [emptyHarvestDateRow()],
         shippingOption: 'Both',
         estimatedDeliveryDays: '',
         deliveryCharges: [{ upto: '', amount: '' }],
@@ -1233,8 +1279,16 @@ const CreateFieldForm = ({
     }));
   };
 
+  const isHarvestRowLocked = useCallback((index, harvestDatesArg = formData.harvestDates) => {
+    if (!editMode || !lockCommercial) return false;
+    const row = normalizeHarvestDateEntry((harvestDatesArg || [])[index]);
+    return Boolean(row.date && lockedHarvestDateSet.has(row.date));
+  }, [editMode, formData.harvestDates, lockCommercial, lockedHarvestDateSet]);
+
   const handleInputChange = (field, value) => {
-    if (editMode && lockCommercial && !ALLOWED_FIELD_EDITS_WHEN_COMMERCIAL_LOCKED.has(field)) return;
+    if (editMode && lockCommercial && !ALLOWED_FIELD_EDITS_WHEN_COMMERCIAL_LOCKED.has(field)) {
+      if (!(field === 'sellingPrice' && !baseSellingPriceLocked)) return;
+    }
     let processedValue = value;
     if (NON_NEGATIVE_NUMERIC_FIELDS.has(field)) {
       processedValue = clampNonNegativeNumericInput(processedValue);
@@ -1278,7 +1332,34 @@ const CreateFieldForm = ({
 
   // Handle harvest date changes
   const handleHarvestDateChange = (index, field, value) => {
-    if (editMode && lockCommercial) return;
+    if (isHarvestRowLocked(index)) return;
+    if (field === 'date' && value) {
+      const normalizedDate = formatDateForInput(value);
+      if (normalizedDate && isYmdBeforeLocalToday(normalizedDate)) {
+        setErrors(prev => ({
+          ...prev,
+          harvestDates: `Date cannot be in the past (minimum ${minSelectableDate})`
+        }));
+        return;
+      }
+      const duplicateIndex = (formData.harvestDates || []).findIndex((date, i) => (
+        i !== index && formatDateForInput(date?.date) === normalizedDate
+      ));
+      if (normalizedDate && duplicateIndex !== -1) {
+        setErrors(prev => ({
+          ...prev,
+          harvestDates: `Harvest date ${duplicateIndex + 1} is already selected. Choose a different date.`
+        }));
+        return;
+      }
+      value = normalizedDate;
+    }
+    if (field === 'sellingPrice') {
+      value = clampNonNegativeNumericInput(value);
+    }
+    if (field === 'keepSamePrice') {
+      value = value === true || value === 'true';
+    }
     if (field === 'date' && value && isYmdBeforeLocalToday(value)) {
       setErrors(prev => ({
         ...prev,
@@ -1288,10 +1369,28 @@ const CreateFieldForm = ({
     }
     setFormData(prev => ({
       ...prev,
-      harvestDates: (prev.harvestDates || []).map((date, i) =>
-        i === index ? { ...date, [field]: value } : date
-      )
+      harvestDates: normalizeHarvestDateRowsForForm(prev.harvestDates).map((date, i) => {
+        if (i !== index) return date;
+        const nextEntry = { ...date, [field]: value };
+        if (field === 'keepSamePrice' && value === true) {
+          nextEntry.sellingPrice = '';
+        }
+        return normalizeHarvestDateEntry(nextEntry);
+      })
     }));
+
+    if (field === 'sellingPrice' || field === 'keepSamePrice') {
+      setErrors(prev => ({
+        ...prev,
+        harvestDatePrices: ''
+      }));
+    }
+    if (field === 'date' && errors.harvestDatePrices) {
+      setErrors(prev => ({
+        ...prev,
+        harvestDatePrices: ''
+      }));
+    }
 
     if (errors.harvestDates) {
       setErrors(prev => ({
@@ -1303,22 +1402,38 @@ const CreateFieldForm = ({
 
   // Add new harvest date
   const addHarvestDate = () => {
-    if (editMode && lockCommercial) return;
     setFormData(prev => ({
       ...prev,
-      harvestDates: [...(prev.harvestDates || []), { date: '', label: '' }]
+      harvestDates: [...normalizeHarvestDateRowsForForm(prev.harvestDates), emptyHarvestDateRow()]
     }));
+    if (errors.harvestDatePrices) {
+      setErrors(prev => ({
+        ...prev,
+        harvestDatePrices: ''
+      }));
+    }
   };
 
   // Remove harvest date
   const removeHarvestDate = (index) => {
-    if (editMode && lockCommercial) return;
-    const currentHarvestDates = formData.harvestDates || [];
+    if (isHarvestRowLocked(index)) return;
+    const currentHarvestDates = normalizeHarvestDateRowsForForm(formData.harvestDates);
     if (currentHarvestDates.length > 1) {
+      if (openHarvestDateIndex === index) {
+        setOpenHarvestDateIndex(null);
+      } else if (openHarvestDateIndex > index) {
+        setOpenHarvestDateIndex(prev => prev - 1);
+      }
       setFormData(prev => ({
         ...prev,
-        harvestDates: (prev.harvestDates || []).filter((_, i) => i !== index)
+        harvestDates: normalizeHarvestDateRowsForForm(prev.harvestDates).filter((_, i) => i !== index)
       }));
+      if (errors.harvestDatePrices) {
+        setErrors(prev => ({
+          ...prev,
+          harvestDatePrices: ''
+        }));
+      }
     }
   };
 
@@ -1393,10 +1508,48 @@ const CreateFieldForm = ({
 
   const validateForm = () => {
     const newErrors = {};
+    const validateHarvestDatePricing = () => {
+      const harvestDatesArray = normalizeHarvestDateRowsForForm(formData.harvestDates);
+      const hasValidHarvestDate = harvestDatesArray.some(date => date.date && date.date.trim() !== '');
+      if (!hasValidHarvestDate) {
+        newErrors.harvestDates = 'At least one harvest date is required';
+      } else {
+        const todayYmd = getTodayYmdLocal();
+        const seenHarvestDates = new Map();
+        for (let i = 0; i < harvestDatesArray.length; i += 1) {
+          const row = normalizeHarvestDateEntry(harvestDatesArray[i]);
+          if (!row.date) continue;
+          if (isYmdBeforeLocalToday(row.date)) {
+            newErrors.harvestDates = `Harvest date ${i + 1} cannot be in the past (use today (${todayYmd}) or a future date)`;
+            break;
+          }
+          if (seenHarvestDates.has(row.date)) {
+            newErrors.harvestDates = `Harvest date ${i + 1} duplicates harvest date ${seenHarvestDates.get(row.date) + 1}. Choose different dates.`;
+            break;
+          }
+          seenHarvestDates.set(row.date, i);
+          if (row.keepSamePrice === false) {
+            if (!row.sellingPrice || String(row.sellingPrice).trim() === '') {
+              newErrors.harvestDatePrices = `Enter an app selling price for harvest date ${i + 1}, or choose "Yes" to keep the same price.`;
+              break;
+            }
+            if ((parseFloat(row.sellingPrice) || 0) < 0) {
+              newErrors.harvestDatePrices = `Harvest date ${i + 1} app selling price cannot be negative.`;
+              break;
+            }
+          }
+        }
+      }
+    };
 
     if (lockCommercial) {
       if (!formData.productName.trim()) newErrors.productName = 'Product name is required';
       if (!formData.description.trim()) newErrors.description = 'Description is required';
+      if (!baseSellingPriceLocked) {
+        if (!formData.sellingPrice) newErrors.sellingPrice = 'Your sharecrop price is required';
+        else if (parseFloat(formData.sellingPrice) < 0) newErrors.sellingPrice = 'Cannot be negative';
+      }
+      validateHarvestDatePricing();
       setErrors(newErrors);
       return Object.keys(newErrors).length === 0;
     }
@@ -1440,25 +1593,7 @@ const CreateFieldForm = ({
     else if (parseFloat(formData.retailPrice) < 0) newErrors.retailPrice = 'Cannot be negative';
 
     // Validate harvest dates
-    const harvestDatesArray = formData.harvestDates || [];
-    const hasValidHarvestDate = harvestDatesArray.some(date => date.date && date.date.trim() !== '');
-    if (!hasValidHarvestDate) newErrors.harvestDates = 'At least one harvest date is required';
-    else {
-      const todayYmd = getTodayYmdLocal();
-      for (let i = 0; i < harvestDatesArray.length; i += 1) {
-        const raw = harvestDatesArray[i]?.date;
-        if (!raw || !String(raw).trim()) continue;
-        const ymd = formatDateForInput(raw);
-        if (!ymd) {
-          newErrors.harvestDates = `Harvest date ${i + 1} is not valid`;
-          break;
-        }
-        if (isYmdBeforeLocalToday(ymd)) {
-          newErrors.harvestDates = `Harvest date ${i + 1} cannot be in the past (use today (${todayYmd}) or a future date)`;
-          break;
-        }
-      }
-    }
+    validateHarvestDatePricing();
 
     if (formData.estimatedDeliveryDays != null && String(formData.estimatedDeliveryDays).trim() !== '') {
       const n = parseInt(String(formData.estimatedDeliveryDays).trim(), 10);
@@ -1631,11 +1766,10 @@ const CreateFieldForm = ({
       retailPrice: parseFloat(formData.retailPrice),
       virtualProductionRate: formData.productionPerArea,
       virtualCostPerUnit: formData.virtualCostPerUnit,
-      appFees: formData.appFees,
       potentialIncome: formData.potentialIncome,
       userVirtualRent: formData.userAreaVirtualRentPrice,
-      harvestDates: (formData.harvestDates || []).filter(date => date.date && date.date.trim() !== ''),
-      harvest_dates: (formData.harvestDates || []).filter(date => date.date && date.date.trim() !== ''), // Snake case
+      harvestDates: serializeHarvestDateList(normalizeHarvestDateRowsForForm(formData.harvestDates)),
+      harvest_dates: serializeHarvestDateList(normalizeHarvestDateRowsForForm(formData.harvestDates)), // Snake case
       shippingOption: formData.shippingOption,
       shipping_option: formData.shippingOption, // Snake case
       estimatedDeliveryDays: parsedDeliveryDaysForApi,
@@ -1682,7 +1816,11 @@ const CreateFieldForm = ({
   };
 
 
-  const handleClose = () => {
+  const handleClose = (_, reason) => {
+    if (reason === 'backdropClick' || reason === 'escapeKeyDown') {
+      return;
+    }
+
     setFormData({
       selectedIcon: '',
       category: '',
@@ -1703,9 +1841,8 @@ const CreateFieldForm = ({
       potentialIncome: '',
       virtualProductionRate: '',
       virtualCostPerUnit: '',
-      appFees: '',
       userAreaVirtualRentPrice: '',
-      harvestDates: [{ date: '', label: '' }],
+      harvestDates: [emptyHarvestDateRow()],
       shippingOption: 'Both',
       estimatedDeliveryDays: '',
       deliveryCharges: [{ upto: '', amount: '' }],
@@ -1745,6 +1882,7 @@ const CreateFieldForm = ({
     <StyledDialog
       open={open}
       onClose={handleClose}
+      disableEscapeKeyDown
       maxWidth={isMobile ? false : "md"}
       fullWidth={!isMobile}
       isMobile={isMobile}
@@ -1767,7 +1905,14 @@ const CreateFieldForm = ({
         </IconButton>
       </StyledDialogTitle>
 
-      <StyledDialogContent isMobile={isMobile}>
+      <StyledDialogContent
+        isMobile={isMobile}
+        onScroll={() => {
+          if (openHarvestDateIndex !== null) {
+            setOpenHarvestDateIndex(null);
+          }
+        }}
+      >
         {/* Conditional Rendering Logic */}
         {(() => {
           const status = user?.approval_status || (user?.is_active ? 'approved' : 'pending');
@@ -1886,16 +2031,21 @@ const CreateFieldForm = ({
                   ) : null}
 
                   <StyledFormControl className="form-full" error={!!errors.farmId} isMobile={isMobile}>
-                    <InputLabel sx={{ fontWeight: 500 }}>Select Farm</InputLabel>
+                    {formData.farmId ? (
+                      <InputLabel sx={{ fontWeight: 500 }} shrink>
+                        Select Farm
+                      </InputLabel>
+                    ) : null}
                     <Select
                       value={formData.farmId ?? ''}
                       onChange={(e) => handleInputChange('farmId', e.target.value)}
-                      label="Select Farm"
+                      label={formData.farmId ? 'Select Farm' : undefined}
                       disabled={lockCommercial}
                       displayEmpty
+                      notched={Boolean(formData.farmId)}
                       renderValue={(selected) => {
                         if (!selected) {
-                          return <Typography sx={{ color: '#9ca3af', fontStyle: 'italic' }}></Typography>;
+                          return <Typography sx={{ color: '#64748b', fontWeight: 500 }}>Select Farm</Typography>;
                         }
                         const selectedFarm = farmsList.find(farm => farm.id === selected);
                         if (!selectedFarm) return selected;
@@ -2237,8 +2387,9 @@ const CreateFieldForm = ({
                 </FormStack>
               </FormSection>
 
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
               {/* Field Details Section */}
-              <Box sx={lockCommercial ? lockedCommercialWrapSx : undefined}>
+              <Box sx={{ ...(lockCommercial ? lockedCommercialWrapSx : {}), order: 2 }}>
                 <FormSection
                   sx={
                     lockCommercial
@@ -2256,7 +2407,7 @@ const CreateFieldForm = ({
                 </SectionTitle>
                   {lockCommercial ? (
                     <Typography variant="caption" sx={{ display: 'block', mb: 1.5, mt: -0.5, color: '#64748b', fontWeight: 600 }}>
-                      Read-only while orders are open
+                      Some fields are read-only while orders are open
                     </Typography>
                   ) : null}
                 <FormStack isMobile={isMobile}>
@@ -2325,61 +2476,187 @@ const CreateFieldForm = ({
                     <Typography variant="body2" sx={{ mb: 1.5, fontWeight: 600, color: '#2d3748' }}>
                       Estimated Harvest Dates
                     </Typography>
-                    {(formData.harvestDates || []).map((harvestDate, index) => (
-                      <HarvestDateRow key={index} isMobile={isMobile}>
-                        <StyledTextField
-                          fullWidth
-                          type="date"
-                          label="Date"
-                          value={formatDateForInput(harvestDate?.date)}
-                          onChange={(e) => handleHarvestDateChange(index, 'date', e.target.value)}
-                          InputLabelProps={{ shrink: true }}
-                          inputProps={{ min: minSelectableDate }}
-                          isMobile={isMobile}
-                          disabled={lockCommercial}
-                        />
-                        <StyledTextField
-                          fullWidth
-                          label="Label (optional)"
-                          placeholder="e.g., First harvest, Main crop"
-                          value={harvestDate?.label ?? ''}
-                          onChange={(e) => handleHarvestDateChange(index, 'label', e.target.value)}
-                          isMobile={isMobile}
-                          disabled={lockCommercial}
-                        />
-                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: isMobile ? 'flex-end' : 'flex-start' }}>
-                          {index === (formData.harvestDates || []).length - 1 && (
-                            <IconButton
-                              onClick={addHarvestDate}
-                              disabled={lockCommercial}
-                              sx={{
-                                color: '#4caf50',
-                                backgroundColor: '#e8f5e8',
-                                '&:hover': { backgroundColor: '#c8e6c9' }
+                    <Typography variant="caption" sx={{ display: 'block', mb: 1.5, color: '#64748b' }}>
+                      Dates already selected for this field are crossed out in the calendar and cannot be picked again.
+                    </Typography>
+                    {lockCommercial ? (
+                      <Typography variant="caption" sx={{ display: 'block', mb: 1.5, color: '#64748b', fontWeight: 600 }}>
+                        Harvest dates with open orders stay locked. You can still add new harvest dates and set prices for dates without orders.
+                      </Typography>
+                    ) : null}
+                    <LocalizationProvider dateAdapter={AdapterDayjs}>
+                      {(formData.harvestDates || []).map((harvestDate, index) => {
+                        const normalizedHarvestDate =
+                          index === 0
+                            ? { ...normalizeHarvestDateEntry(harvestDate), keepSamePrice: true, sellingPrice: '' }
+                            : normalizeHarvestDateEntry(harvestDate);
+                        const selectedDateYmd = formatDateForInput(normalizedHarvestDate?.date);
+                        const rowLocked = isHarvestRowLocked(index);
+                        const showPriceChoice = index > 0;
+                        const blockedDateSet = new Set(
+                          (formData.harvestDates || [])
+                            .filter((_, dateIndex) => dateIndex !== index)
+                            .map(date => normalizeHarvestDateEntry(date).date)
+                            .filter(Boolean)
+                        );
+
+                        return (
+                          <HarvestDateRow
+                            key={index}
+                            isMobile={isMobile}
+                            style={rowLocked ? { backgroundColor: '#f8fafc', borderColor: '#cbd5e1' } : undefined}
+                          >
+                            <DatePicker
+                              value={selectedDateYmd ? dayjs(selectedDateYmd) : null}
+                              open={openHarvestDateIndex === index}
+                              onOpen={() => setOpenHarvestDateIndex(index)}
+                              onClose={() => setOpenHarvestDateIndex((current) => (current === index ? null : current))}
+                              onChange={(nextValue) => handleHarvestDateChange(
+                                index,
+                                'date',
+                                nextValue?.isValid?.() ? nextValue.format('YYYY-MM-DD') : ''
+                              )}
+                              enableAccessibleFieldDOMStructure={false}
+                              minDate={dayjs(minSelectableDate)}
+                              shouldDisableDate={(day) => blockedDateSet.has(day.format('YYYY-MM-DD'))}
+                              format="YYYY-MM-DD"
+                              disabled={rowLocked}
+                              slots={{
+                                textField: StyledTextField,
+                                day: HarvestCalendarDay,
                               }}
-                            >
-                              <Add />
-                            </IconButton>
-                          )}
-                          {(formData.harvestDates || []).length > 1 && (
-                            <IconButton
-                              onClick={() => removeHarvestDate(index)}
-                              disabled={lockCommercial}
-                              sx={{
-                                color: '#f44336',
-                                backgroundColor: '#ffebee',
-                                '&:hover': { backgroundColor: '#ffcdd2' }
+                              slotProps={{
+                                textField: {
+                                  fullWidth: true,
+                                  label: 'Date',
+                                  InputLabelProps: { shrink: true },
+                                  isMobile,
+                                  disabled: rowLocked,
+                                },
+                                popper: {
+                                  placement: 'bottom-start',
+                                  modifiers: [
+                                    {
+                                      name: 'flip',
+                                      enabled: false,
+                                    },
+                                  ],
+                                  sx: { zIndex: 15000 },
+                                },
+                                desktopPaper: {
+                                  sx: {
+                                    '& .MuiDateCalendar-root': {
+                                      width: '300px',
+                                      maxHeight: '295px',
+                                    },
+                                  },
+                                },
+                                day: {
+                                  blockedDateSet,
+                                },
                               }}
-                            >
-                              <Remove />
-                            </IconButton>
-                          )}
-                        </Box>
-                      </HarvestDateRow>
-                    ))}
+                            />
+                            <StyledTextField
+                              fullWidth
+                              label="Label (optional)"
+                              placeholder="e.g., First harvest, Main crop"
+                              value={normalizedHarvestDate.label}
+                              onChange={(e) => handleHarvestDateChange(index, 'label', e.target.value)}
+                              isMobile={isMobile}
+                              disabled={rowLocked}
+                            />
+                            {showPriceChoice ? (
+                              <Box sx={{ gridColumn: '1 / -1' }}>
+                                <Typography variant="body2" sx={{ fontWeight: 600, color: '#2d3748', mb: 0.75 }}>
+                                  Do you want to keep the same price?
+                                </Typography>
+                                <RadioGroup
+                                  row={!isMobile}
+                                  value={normalizedHarvestDate.keepSamePrice ? 'yes' : 'no'}
+                                  onChange={(e) => handleHarvestDateChange(index, 'keepSamePrice', e.target.value === 'yes')}
+                                >
+                                  <FormControlLabel
+                                    value="yes"
+                                    control={<Radio sx={{ color: '#4caf50' }} />}
+                                    label="Yes"
+                                    disabled={rowLocked}
+                                  />
+                                  <FormControlLabel
+                                    value="no"
+                                    control={<Radio sx={{ color: '#4caf50' }} />}
+                                    label="No"
+                                    disabled={rowLocked}
+                                  />
+                                </RadioGroup>
+                                {!normalizedHarvestDate.keepSamePrice && (
+                                  <Box sx={{ mt: 1.5 }}>
+                                    <StyledTextField
+                                      fullWidth
+                                      label="Your App Selling Price"
+                                      placeholder="e.g. 7.00"
+                                      value={normalizedHarvestDate.sellingPrice}
+                                      onChange={(e) => handleHarvestDateChange(index, 'sellingPrice', e.target.value)}
+                                      error={!!errors.harvestDatePrices}
+                                      helperText={errors.harvestDatePrices || 'Set a different app selling price for this harvest date.'}
+                                      InputLabelProps={{ shrink: true }}
+                                      InputProps={{
+                                        endAdornment: (
+                                          <InputAdornment position="end">{usdPerProductionUnitSuffix(formData.totalProductionUnit)}</InputAdornment>
+                                        ),
+                                      }}
+                                      inputProps={{ min: 0, step: 'any' }}
+                                      type="number"
+                                      isMobile={isMobile}
+                                      disabled={rowLocked}
+                                    />
+                                  </Box>
+                                )}
+                                {rowLocked ? (
+                                  <Typography variant="caption" sx={{ display: 'block', mt: 1, color: '#64748b', fontWeight: 600 }}>
+                                    This harvest date already has an open order, so its date and app price cannot be changed.
+                                  </Typography>
+                                ) : null}
+                              </Box>
+                            ) : null}
+                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: isMobile ? 'flex-end' : 'flex-start' }}>
+                              {index === (formData.harvestDates || []).length - 1 && (
+                                <IconButton
+                                  onClick={addHarvestDate}
+                                  sx={{
+                                    color: '#4caf50',
+                                    backgroundColor: '#e8f5e8',
+                                    '&:hover': { backgroundColor: '#c8e6c9' }
+                                  }}
+                                >
+                                  <Add />
+                                </IconButton>
+                              )}
+                              {(formData.harvestDates || []).length > 1 && (
+                                <IconButton
+                                  onClick={() => removeHarvestDate(index)}
+                                  disabled={rowLocked}
+                                  sx={{
+                                    color: '#f44336',
+                                    backgroundColor: '#ffebee',
+                                    '&:hover': { backgroundColor: '#ffcdd2' }
+                                  }}
+                                >
+                                  <Remove />
+                                </IconButton>
+                              )}
+                            </Box>
+                          </HarvestDateRow>
+                        );
+                      })}
+                    </LocalizationProvider>
                     {errors.harvestDates && (
                       <Typography variant="caption" color="error" sx={{ display: 'block' }}>
                         {errors.harvestDates}
+                      </Typography>
+                    )}
+                    {errors.harvestDatePrices && (
+                      <Typography variant="caption" color="error" sx={{ display: 'block' }}>
+                        {errors.harvestDatePrices}
                       </Typography>
                     )}
                   </Box>
@@ -2435,7 +2712,7 @@ const CreateFieldForm = ({
               </Box>
 
               {/* Pricing Information Section */}
-              <Box sx={lockCommercial ? lockedCommercialWrapSx : undefined}>
+              <Box sx={{ ...(lockCommercial ? lockedCommercialWrapSx : {}), order: 1 }}>
                 <FormSection
                   sx={
                     lockCommercial
@@ -2453,7 +2730,7 @@ const CreateFieldForm = ({
                 </SectionTitle>
                   {lockCommercial ? (
                     <Typography variant="caption" sx={{ display: 'block', mb: 1.5, mt: -0.5, color: '#64748b', fontWeight: 600 }}>
-                      Read-only while orders are open
+                      Shared pricing stays read-only for harvest dates that already have open orders
                     </Typography>
                   ) : null}
                 <PricingStack isMobile={isMobile}>
@@ -2546,12 +2823,16 @@ const CreateFieldForm = ({
                     error={!!errors.sellingPrice}
                     helperText={
                       errors.sellingPrice ||
-                      `Sharecrop suggested: ${formData.suggestedPrice || '0.00'} ${usdPerProductionUnitSuffix(formData.totalProductionUnit)}`
+                      (baseSellingPriceLocked
+                        ? 'Locked because one or more open orders still use the shared app selling price.'
+                        : `Sharecrop suggested: ${formData.suggestedPrice || '0.00'} ${usdPerProductionUnitSuffix(formData.totalProductionUnit)}`)
                     }
                     FormHelperTextProps={{
                       sx: {
-                        color: errors.sellingPrice ? undefined : '#059669',
-                        fontStyle: 'italic',
+                        color: errors.sellingPrice
+                          ? undefined
+                          : (baseSellingPriceLocked ? '#64748b' : '#059669'),
+                        fontStyle: baseSellingPriceLocked ? 'normal' : 'italic',
                         fontWeight: errors.sellingPrice ? undefined : 600,
                         mt: 0.75,
                       },
@@ -2565,7 +2846,7 @@ const CreateFieldForm = ({
                     inputProps={{ min: 0, step: 'any' }}
                     type="number"
                     isMobile={isMobile}
-                    disabled={lockCommercial}
+                    disabled={lockCommercial && baseSellingPriceLocked}
                   />
 
                   <StyledTextField
@@ -2585,22 +2866,6 @@ const CreateFieldForm = ({
                     isMobile={isMobile}
                     disabled={lockCommercial}
                   />
-                  {String(formData.sellingAmount || '').trim() !== '' ? (
-                    <StyledTextField
-                      fullWidth
-                      label="Sharecrop Platform Fees"
-                      value={formData.appFees || '0.00'}
-                      isSuggested={true}
-                      InputLabelProps={{ shrink: true }}
-                      InputProps={{
-                        readOnly: true,
-                        endAdornment: <InputAdornment position="end">$</InputAdornment>,
-                      }}
-                      helperText=" "
-                      isMobile={isMobile}
-                    />
-                  ) : null}
-
                   {((String(formData.sellingAmount || '').trim() !== '') ||
                     (String(formData.sellingPrice || '').trim() !== '')) && (
                     <Box
@@ -2622,6 +2887,7 @@ const CreateFieldForm = ({
                   )}
                 </PricingStack>
               </FormSection>
+              </Box>
               </Box>
 
               {/* Shipping & Delivery Section */}
@@ -2980,6 +3246,7 @@ const CreateFieldForm = ({
                   </Box>
                   ) : null}
 
+                  {offersHomeDelivery ? (
                   <Box className="form-full">
                     <Typography variant="body2" sx={{ mb: 1, fontWeight: 600, color: '#2d3748' }}>
                       Delivery Charges configuration
@@ -3089,6 +3356,7 @@ const CreateFieldForm = ({
                       </Button>
                     </Box>
                   </Box>
+                  ) : null}
                 </FormStack>
               </FormSection>
               </Box>
@@ -3240,7 +3508,7 @@ const CreateFieldForm = ({
             variant="contained"
             onClick={submitCategoryRequest}
             disabled={categoryRequestBusy}
-            sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#047857' } }}
+            sx={{ bgcolor: '#4CAF50', '&:hover': { bgcolor: '#4CAF50' } }}
           >
             {categoryRequestBusy ? 'Sending…' : 'Submit request'}
           </Button>

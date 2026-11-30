@@ -61,9 +61,9 @@ const Sidebar = ({ user, onLogout, open, onClose }) => {
   const farmerMenuItems = [
     { text: 'Home', icon: <Home />, path: '/' },
     { text: 'Dashboard', icon: <Dashboard />, path: '/farmer' },
-    { text: 'My Fields', icon: <Agriculture />, path: '/farmer/fields' },
+    { text: 'My Farms', icon: <Agriculture />, path: '/farmer/my-farms' },
+    { text: 'My Fields', icon: <Landscape />, path: '/farmer/my-fields' },
     { text: 'Products', icon: <Store />, path: '/farmer/products' },
-    { text: 'Orders', icon: <ShoppingCart />, path: '/farmer/farm-orders' },
     { text: 'Profile', icon: <Person />, path: '/farmer/profile' },
     { text: 'Map View', icon: <Map />, path: '/farmer/map' },
     { text: 'Complaints', icon: <ReportProblem />, path: '/farmer/complaints' },
@@ -212,7 +212,7 @@ const Sidebar = ({ user, onLogout, open, onClose }) => {
                   fontSize: '0.65rem',
                   textTransform: 'none',
                   fontWeight: 600,
-                  color: '#059669',
+                  color: '#4CAF50',
                   justifyContent: 'flex-start',
                   '& .MuiButton-startIcon': { mr: 0.25, ml: 0 },
                 }}
@@ -235,10 +235,10 @@ const Sidebar = ({ user, onLogout, open, onClose }) => {
                 fontSize: '0.72rem',
                 py: 0.65,
                 borderRadius: '999px',
-                bgcolor: '#059669',
+                bgcolor: '#4CAF50',
                 color: '#fff',
                 boxShadow: 'none',
-                '&:hover': { bgcolor: '#047857', boxShadow: 'none' },
+                '&:hover': { bgcolor: '#4CAF50', boxShadow: 'none' },
               }}
             >
               Become a Farmer

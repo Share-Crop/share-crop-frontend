@@ -63,6 +63,7 @@ import fieldsService from '../services/fields';
 import { mergeOrderWithFieldSafe, lockOrderHarvestDisplay } from '../utils/lockOrderHarvest';
 import { isPastSeasonOrder, pastSeasonOrderLabel } from '../utils/pastSeasonOrder';
 import { formatShippingLeadAfterHarvest, getEstimatedDeliveryLeadDays } from '../utils/fieldEstimatedDelivery';
+import { downloadExcelWorkbook } from '../utils/excelExport';
 
 const orderProductIconSrc = (order) =>
   getProductIcon(order.subcategory || order.crop_type || order.category);
@@ -240,6 +241,57 @@ const Orders = () => {
 
   const handleCloseReport = () => {
     setReportOpen(false);
+  };
+
+  const handleDownloadReceipt = (order) => {
+    if (!order) return;
+
+    const shippingMode = String(order.mode_of_shipping || '—').replace(/_/g, ' ');
+    const estimatedDeliveryLead = formatShippingLeadAfterHarvest(getEstimatedDeliveryLeadDays(order, 2)) || '—';
+    const orderDate = order.order_created_at || order.created_at || order.date;
+
+    downloadExcelWorkbook({
+      filename: `order-receipt-${order.id}.xls`,
+      title: `Order Receipt #${order.id}`,
+      subtitle: `Exported ${new Date().toLocaleString()}`,
+      sections: [
+        {
+          title: 'Receipt Summary',
+          rows: [
+            ['Order ID', order.id],
+            ['Status', getStatusLabel(order.status)],
+            ['Order date', orderDate ? new Date(orderDate).toLocaleDateString() : '—'],
+            ['Total cost', `$${Number(order.total_cost ?? order.cost ?? 0).toFixed(2)}`],
+          ],
+        },
+        {
+          title: 'Product Information',
+          rows: [
+            ['Product name', order.product_name || order.name || '—'],
+            ['Area', `${order.area_rented || order.area || '—'}${(order.area_rented || order.area) ? 'm²' : ''}`],
+            ['Price per m²', `$${(Number(order.price_per_unit) || (Number(order.cost) / (Number(order.area) || 1))).toFixed(2)}`],
+            ['Harvest date', order.delivery_date ? new Date(order.delivery_date).toLocaleDateString() : '—'],
+            ['Estimated delivery lead', estimatedDeliveryLead],
+            ['Shipping method', shippingMode],
+          ],
+        },
+        {
+          title: 'Farmer Information',
+          rows: [
+            ['Farmer name', order.farmer_name || '—'],
+            ['Farmer email', order.farmer_email || '—'],
+            ['Farmer phone', order.farmer_phone || '—'],
+            ['Farmer location', order.farmer_location || '—'],
+          ],
+        },
+        {
+          title: 'Additional Notes',
+          rows: [
+            ['Notes', order.notes || '—'],
+          ],
+        },
+      ],
+    });
   };
 
   const handleDownloadReport = (format = 'pdf') => {
@@ -959,9 +1011,10 @@ const Orders = () => {
           </Button>
           <Button
             variant="contained"
+            onClick={() => handleDownloadReceipt(selectedOrder)}
             startIcon={<Download />}
             sx={{
-              backgroundColor: '#059669',
+              backgroundColor: '#4CAF50',
               '&:hover': { backgroundColor: '#4CAF50' },
               borderRadius: 2,
               px: 3
@@ -1118,7 +1171,7 @@ const Orders = () => {
           >
             Download PDF
           </Button>
-          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4caf50', color: '#ffffff', '&:hover': { bgcolor: '#059669' } }}>
+          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4CAF50', color: '#ffffff', '&:hover': { bgcolor: '#4CAF50' } }}>
             Close
           </Button>
         </DialogActions>

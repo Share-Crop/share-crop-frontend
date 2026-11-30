@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Routes, Route, useLocation, useSearchParams } from 'react-router-dom';
+import { Routes, Route, useLocation, useSearchParams, Navigate } from 'react-router-dom';
 import {
   Box,
   // Tabs,
@@ -16,10 +16,9 @@ import StatusResultModal from '../components/Feedback/StatusResultModal';
 import useNotifications from '../hooks/useNotifications';
 import { cachedReverseGeocode } from '../utils/geocoding';
 import { useAuth } from '../contexts/AuthContext';
-import RentedFields from './RentedFields';
 import MyFarms from './MyFarms';
+import MyFields from './MyFields';
 import Orders from './Orders';
-import FarmOrders from './FarmOrders';
 import FarmerPublicProfile from './FarmerPublicProfile';
 import LicenseInfo from './LicenseInfo';
 import Transaction from './Transaction';
@@ -652,78 +651,11 @@ const FarmerView = () => {
               />
             </Box>
           } />
-          <Route path="/my-fields" element={
-            <Box sx={{ p: 3 }}>
-              <h2>My Fields</h2>
-              {fields.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
-                  <p>You haven't added any fields yet.</p>
-                  <button
-                    onClick={() => window.location.href = '/farmer/add-field'}
-                    style={{
-                      background: '#10b981',
-                      color: 'white',
-                      border: 'none',
-                      padding: '12px 24px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      marginTop: '16px'
-                    }}
-                  >
-                    Add Your First Field
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-                  {fields.map(field => (
-                    <div key={field.id} style={{
-                      background: 'white',
-                      borderRadius: '12px',
-                      padding: '20px',
-                      boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-                      border: '1px solid #e5e7eb'
-                    }}>
-                      <h3 style={{ margin: '0 0 12px 0', color: '#1f2937' }}>{field.name}</h3>
-                      <div style={{ marginBottom: '8px' }}>
-                        <strong>Category:</strong> {field.category}
-                      </div>
-                      <div style={{ marginBottom: '8px' }}>
-                        <strong>Price:</strong> ${field.price}/unit
-                      </div>
-                      <div style={{ marginBottom: '8px' }}>
-                        <strong>Area:</strong> {field.field_size} {field.field_size_unit}
-                      </div>
-                      {field.location && (
-                        <div style={{ marginBottom: '8px' }}>
-                          <strong>Location:</strong> {field.location}
-                        </div>
-                      )}
-                      {field.description && (
-                        <div style={{ marginTop: '12px', color: '#6b7280', fontSize: '14px' }}>
-                          {field.description}
-                        </div>
-                      )}
-                      <div style={{
-                        marginTop: '16px',
-                        padding: '8px 12px',
-                        background: field.available ? '#dcfce7' : '#fef3c7',
-                        borderRadius: '6px',
-                        fontSize: '14px',
-                        fontWeight: '500',
-                        color: field.available ? '#166534' : '#92400e'
-                      }}>
-                        {field.available ? 'Available for Purchase' : 'Sold'}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Box>
-          } />
-          <Route path="/rented-fields" element={<RentedFields />} />
-          <Route path="/my-farms" element={<MyFarms />} />
+          <Route path="/rented-fields" element={<MyFields />} />
+          <Route path="/my-farms" element={<MyFarms pageVariant="farms" />} />
+          <Route path="/my-fields" element={<MyFields />} />
           <Route path="/orders" element={<Orders />} />
-          <Route path="/farm-orders" element={<FarmOrders />} />
+          <Route path="/farm-orders" element={<Navigate to="/farmer/my-fields" replace />} />
           <Route path="/license-info" element={<LicenseInfo />} />
           <Route path="/transaction" element={<Transaction />} />
           <Route path="/buy-coins" element={<BuyCoins />} />

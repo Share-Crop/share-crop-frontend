@@ -22,6 +22,7 @@ import { complaintService } from '../../services/complaints';
 import { orderService } from '../../services/orders';
 import { transactionsService } from '../../services/transactions';
 import { userDocumentsService } from '../../services/userDocuments';
+import { formatHarvestDate } from '../../utils/harvestProgress';
 import './UserDetailPage.css';
 
 const UserDetailPage = () => {
@@ -639,7 +640,7 @@ const UserDetailPage = () => {
                                         </Grid>
                                         <Grid item xs={6} sm={4}>
                                             <MuiTypography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>Harvest Date</MuiTypography>
-                                            <MuiTypography variant="body2" sx={{ fontWeight: 600 }}>{formatDate(selectedOrder.selected_harvest_date) || 'Not selected'}</MuiTypography>
+                                            <MuiTypography variant="body2" sx={{ fontWeight: 600 }}>{selectedOrder.selected_harvest_date ? formatHarvestDate(selectedOrder.selected_harvest_date) : 'Not selected'}</MuiTypography>
                                         </Grid>
                                         <Grid item xs={6} sm={4}>
                                             <MuiTypography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>Shipping Mode</MuiTypography>

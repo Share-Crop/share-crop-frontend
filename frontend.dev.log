@@ -1,0 +1,1031 @@
+
+> share-crop-frontend@0.1.0 start
+> react-scripts start
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+(node:97729) [DEP_WEBPACK_DEV_SERVER_ON_AFTER_SETUP_MIDDLEWARE] DeprecationWarning: 'onAfterSetupMiddleware' option is deprecated. Please use the 'setupMiddlewares' option.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:97729) [DEP_WEBPACK_DEV_SERVER_ON_BEFORE_SETUP_MIDDLEWARE] DeprecationWarning: 'onBeforeSetupMiddleware' option is deprecated. Please use the 'setupMiddlewares' option.
+Starting the development server...
+
+Compiled successfully!
+
+You can now view share-crop-frontend in the browser.
+
+  Local:            http://localhost:3000
+  On Your Network:  http://192.168.18.42:3000
+
+Note that the development build is not optimized.
+To create a production build, use npm run build.
+
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Forms/CreateFieldForm.js
+  Line 1308:30:  'useCallback' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+ERROR in [eslint] 
+src/components/Forms/CreateFieldForm.js
+  Line 1308:30:  'useCallback' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+
+webpack compiled with 1 error
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Forms/CreateFieldForm.js
+Syntax error: Unexpected token, expected "," (1427:6) (1427:6)
+ERROR in ./src/components/Forms/CreateFieldForm.js
+Module build failed (from ./node_modules/babel-loader/lib/index.js):
+SyntaxError: /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/src/components/Forms/CreateFieldForm.js: Unexpected token, expected "," (1427:6)
+
+[0m [90m 1425 |[39m           i [33m===[39m index [33m?[39m normalizeHarvestDateEntry({ [33m...[39mdate[33m,[39m date[33m:[39m value }) [33m:[39m date
+ [90m 1426 |[39m         ))
+[31m[1m>[22m[39m[90m 1427 |[39m       )
+ [90m      |[39m       [31m[1m^[22m[39m
+ [90m 1428 |[39m       }))[33m;[39m
+ [90m 1429 |[39m     }
+ [90m 1430 |[39m[0m
+    at constructor (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:367:19)
+    at FlowParserMixin.raise (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:6630:19)
+    at FlowParserMixin.unexpected (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:6650:16)
+    at FlowParserMixin.expect (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:6930:12)
+    at FlowParserMixin.parseObjectLike (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11830:14)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11343:23)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:4797:20)
+    at FlowParserMixin.parseExprSubscripts (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11085:23)
+    at FlowParserMixin.parseUpdate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11070:21)
+    at FlowParserMixin.parseMaybeUnary (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11050:23)
+    at FlowParserMixin.parseMaybeUnaryOrPrivate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10903:61)
+    at FlowParserMixin.parseExprOps (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10908:23)
+    at FlowParserMixin.parseMaybeConditional (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10885:23)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10835:21)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3582:18)
+    at /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10804:39
+    at FlowParserMixin.allowInAnd (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12436:12)
+    at FlowParserMixin.parseMaybeAssignAllowIn (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10804:17)
+    at FlowParserMixin.parseMaybeAssignAllowInOrVoidPattern (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12503:17)
+    at FlowParserMixin.parseParenAndDistinguishExpression (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11683:28)
+    at FlowParserMixin.parseParenAndDistinguishExpression (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3624:18)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11335:23)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:4797:20)
+    at FlowParserMixin.parseExprSubscripts (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11085:23)
+    at FlowParserMixin.parseUpdate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11070:21)
+    at FlowParserMixin.parseMaybeUnary (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11050:23)
+    at FlowParserMixin.parseMaybeUnaryOrPrivate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10903:61)
+    at FlowParserMixin.parseExprOps (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10908:23)
+    at FlowParserMixin.parseMaybeConditional (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10885:23)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10835:21)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3582:18)
+    at FlowParserMixin.parseFunctionBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12103:24)
+    at /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2923:63
+    at FlowParserMixin.forwardNoArrowParamsConversionAt (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3099:16)
+    at FlowParserMixin.parseFunctionBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2923:12)
+    at FlowParserMixin.parseArrowExpression (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12085:10)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11447:25)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:4797:20)
+    at FlowParserMixin.parseExprSubscripts (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11085:23)
+    at FlowParserMixin.parseUpdate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11070:21)
+    at FlowParserMixin.parseMaybeUnary (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11050:23)
+    at FlowParserMixin.parseMaybeUnaryOrPrivate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10903:61)
+    at FlowParserMixin.parseExprOps (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10908:23)
+    at FlowParserMixin.parseMaybeConditional (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10885:23)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10835:21)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3582:18)
+    at /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10804:39
+    at FlowParserMixin.allowInAnd (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12436:12)
+    at FlowParserMixin.parseMaybeAssignAllowIn (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10804:17)
+    at FlowParserMixin.parseMaybeAssignAllowInOrVoidPattern (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12503:17)
+
+ERROR in [eslint] 
+src/components/Forms/CreateFieldForm.js
+  Line 1427:6:  Parsing error: Unexpected token, expected "," (1427:6)
+
+webpack compiled with 2 errors
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/utils/excelExport.js
+  Line 27:32:  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+webpack compiled with 1 warning
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+ERROR in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+
+webpack compiled with 1 error
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+ERROR in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+
+webpack compiled with 1 error
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+ERROR in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+
+webpack compiled with 1 error
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+ERROR in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+
+webpack compiled with 1 error
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+ERROR in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 567:25:  'useMemo' is not defined  no-undef
+
+Search for the keywords to learn more about each error.
+
+webpack compiled with 1 error
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Failed to compile.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+Syntax error: Identifier 'key' has already been declared. (2251:10) (2251:10)
+ERROR in ./src/components/Map/EnhancedFarmMap.js
+Module build failed (from ./node_modules/babel-loader/lib/index.js):
+SyntaxError: /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/src/components/Map/EnhancedFarmMap.js: Identifier 'key' has already been declared. (2251:10)
+
+[0m [90m 2249 |[39m     }
+ [90m 2250 |[39m
+[31m[1m>[22m[39m[90m 2251 |[39m     [36mconst[39m key [33m=[39m [33mString[39m(prod[33m?[39m[33m.[39mid [33m?[39m[33m?[39m prod[33m?[39m[33m.[39mfield_id [33m?[39m[33m?[39m [32m''[39m)[33m;[39m
+ [90m      |[39m           [31m[1m^[22m[39m
+ [90m 2252 |[39m     [36mconst[39m rented [33m=[39m fieldOrderStats[33m.[39m[36mget[39m(key)[33m?[39m[33m.[39mrented_area[33m;[39m
+ [90m 2253 |[39m     [36mconst[39m rentedNum [33m=[39m [36mtypeof[39m rented [33m===[39m [32m'string'[39m [33m?[39m parseFloat(rented) [33m:[39m rented[33m;[39m
+ [90m 2254 |[39m     [36mconst[39m totalNum [33m=[39m getFieldTotalAreaM2(prod)[33m;[39m[0m
+    at constructor (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:367:19)
+    at FlowParserMixin.raise (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:6630:19)
+    at FlowScopeHandler.checkRedeclarationInScope (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:1647:19)
+    at FlowScopeHandler.declareName (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:1613:12)
+    at FlowScopeHandler.declareName (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:1714:11)
+    at FlowParserMixin.declareNameFromIdentifier (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:7594:16)
+    at FlowParserMixin.checkIdentifier (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:7590:12)
+    at FlowParserMixin.checkLVal (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:7529:12)
+    at FlowParserMixin.parseVarId (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13421:10)
+    at FlowParserMixin.parseVarId (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3507:11)
+    at FlowParserMixin.parseVar (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13392:12)
+    at FlowParserMixin.parseVarStatement (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13239:10)
+    at FlowParserMixin.parseStatementContent (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12860:23)
+    at FlowParserMixin.parseStatementLike (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12776:17)
+    at FlowParserMixin.parseStatementLike (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2949:24)
+    at FlowParserMixin.parseStatementListItem (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12756:17)
+    at FlowParserMixin.parseBlockOrModuleBlockBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13325:61)
+    at FlowParserMixin.parseBlockBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13318:10)
+    at FlowParserMixin.parseBlock (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13306:10)
+    at FlowParserMixin.parseFunctionBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12110:24)
+    at /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2923:63
+    at FlowParserMixin.forwardNoArrowParamsConversionAt (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3099:16)
+    at FlowParserMixin.parseFunctionBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2923:12)
+    at FlowParserMixin.parseArrowExpression (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12085:10)
+    at FlowParserMixin.parseParenAndDistinguishExpression (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11695:12)
+    at FlowParserMixin.parseParenAndDistinguishExpression (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3624:18)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11335:23)
+    at FlowParserMixin.parseExprAtom (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:4797:20)
+    at FlowParserMixin.parseExprSubscripts (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11085:23)
+    at FlowParserMixin.parseUpdate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11070:21)
+    at FlowParserMixin.parseMaybeUnary (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:11050:23)
+    at FlowParserMixin.parseMaybeUnaryOrPrivate (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10903:61)
+    at FlowParserMixin.parseExprOps (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10908:23)
+    at FlowParserMixin.parseMaybeConditional (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10885:23)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10835:21)
+    at FlowParserMixin.parseMaybeAssign (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:3582:18)
+    at /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10804:39
+    at FlowParserMixin.allowInAnd (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12431:16)
+    at FlowParserMixin.parseMaybeAssignAllowIn (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:10804:17)
+    at FlowParserMixin.parseVar (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13393:91)
+    at FlowParserMixin.parseVarStatement (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13239:10)
+    at FlowParserMixin.parseStatementContent (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12860:23)
+    at FlowParserMixin.parseStatementLike (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12776:17)
+    at FlowParserMixin.parseStatementLike (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2949:24)
+    at FlowParserMixin.parseStatementListItem (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12756:17)
+    at FlowParserMixin.parseBlockOrModuleBlockBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13325:61)
+    at FlowParserMixin.parseBlockBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13318:10)
+    at FlowParserMixin.parseBlock (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:13306:10)
+    at FlowParserMixin.parseFunctionBody (/Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:12110:24)
+    at /Users/HadiaRamzan/Projects/ShareCrop/New Revisions/share-crop-frontend/node_modules/@babel/parser/lib/index.js:2923:63
+
+ERROR in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2251:10:  Parsing error: Identifier 'key' has already been declared. (2251:10)
+
+webpack compiled with 2 errors
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2237:9:  The 'getAvailableArea' function makes the dependencies of useCallback Hook (at line 2328) change on every render. To fix this, wrap the definition of 'getAvailableArea' in its own useCallback() Hook  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2237:9:  The 'getAvailableArea' function makes the dependencies of useCallback Hook (at line 2328) change on every render. To fix this, wrap the definition of 'getAvailableArea' in its own useCallback() Hook  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2237:9:  The 'getAvailableArea' function makes the dependencies of useCallback Hook (at line 2328) change on every render. To fix this, wrap the definition of 'getAvailableArea' in its own useCallback() Hook  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2237:9:  The 'getAvailableArea' function makes the dependencies of useCallback Hook (at line 2328) change on every render. To fix this, wrap the definition of 'getAvailableArea' in its own useCallback() Hook  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 599:6:  React Hook useMemo has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array    react-hooks/exhaustive-deps
+  Line 619:6:  React Hook useEffect has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 599:6:  React Hook useMemo has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array    react-hooks/exhaustive-deps
+  Line 619:6:  React Hook useEffect has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 599:6:  React Hook useMemo has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array    react-hooks/exhaustive-deps
+  Line 619:6:  React Hook useEffect has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 599:6:  React Hook useMemo has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array    react-hooks/exhaustive-deps
+  Line 619:6:  React Hook useEffect has a missing dependency: 'selectedProduct'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 599:6:  React Hook useMemo has unnecessary dependencies: 'selectedProduct.harvestDates', 'selectedProduct.harvest_dates', and 'selectedProduct.id'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 599:6:  React Hook useMemo has unnecessary dependencies: 'selectedProduct.harvestDates', 'selectedProduct.harvest_dates', and 'selectedProduct.id'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2465:6:  React Hook useCallback has a missing dependency: 'isFieldFullyOccupied'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled with warnings.
+
+[eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2452:6:  React Hook useCallback has an unnecessary dependency: 'getFieldTotalAreaM2'. Either exclude it or remove the dependency array. Outer scope values like 'getFieldTotalAreaM2' aren't valid dependencies because mutating them doesn't re-render the component  react-hooks/exhaustive-deps
+
+Search for the keywords to learn more about each warning.
+To ignore, add // eslint-disable-next-line to the line before.
+
+WARNING in [eslint] 
+src/components/Map/EnhancedFarmMap.js
+  Line 2452:6:  React Hook useCallback has an unnecessary dependency: 'getFieldTotalAreaM2'. Either exclude it or remove the dependency array. Outer scope values like 'getFieldTotalAreaM2' aren't valid dependencies because mutating them doesn't re-render the component  react-hooks/exhaustive-deps
+
+webpack compiled with 1 warning
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully
+Compiling...
+Compiled successfully!
+webpack compiled successfully

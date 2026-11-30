@@ -331,12 +331,6 @@ export default function FarmerOwnedFieldDetailModal({
               </div>
               <div className="border-t border-slate-200 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-600">App Fees (5%)</span>
-                  <span className="font-semibold text-amber-600">
-                    {currencySymbols[userCurrency]}{(parseFloat(selectedField.app_fees) || 0).toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
                   <span className="text-xs text-slate-600">Potential Income</span>
                   <span className="font-semibold text-emerald-600">
                     {currencySymbols[userCurrency]}{(parseFloat(selectedField.potential_income) || 0).toFixed(2)}

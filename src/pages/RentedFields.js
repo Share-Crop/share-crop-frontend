@@ -1449,10 +1449,6 @@ const RentedFields = () => {
                             <span className="font-semibold text-slate-900">{currencySymbols[userCurrency]}{field.retail_price?.toFixed(2)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-slate-500">App Fees (5%)</span>
-                            <span className="font-semibold text-amber-600">{currencySymbols[userCurrency]}{field.app_fees?.toFixed(2)}</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
                             <span className="text-slate-500">Potential Income</span>
                             <span className="font-semibold text-emerald-600">{currencySymbols[userCurrency]}{field.potential_income?.toFixed(2)}</span>
                           </div>
@@ -1826,8 +1822,8 @@ const RentedFields = () => {
                   textTransform: 'none',
                   fontWeight: 600,
                   px: 3,
-                  borderColor: '#059669',
-                  color: '#059669',
+                  borderColor: '#4CAF50',
+                  color: '#4CAF50',
                   '&:hover': { borderColor: '#4CAF50', bgcolor: '#f0fdf4' }
                 }}
               >
@@ -1847,8 +1843,8 @@ const RentedFields = () => {
               borderColor: '#e2e8f0',
               color: '#64748b',
               '&:hover': {
-                borderColor: '#059669',
-                color: '#059669',
+                borderColor: '#4CAF50',
+                color: '#4CAF50',
                 bgcolor: '#f0fdf4'
               }
             }}
@@ -2166,12 +2162,6 @@ const RentedFields = () => {
                   </div>
                   <div className="border-t border-slate-200 pt-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-slate-600">App Fees (5%)</span>
-                      <span className="font-semibold text-amber-600">
-                        {currencySymbols[userCurrency]}{(parseFloat(selectedField.app_fees) || 0).toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
                       <span className="text-xs text-slate-600">Potential Income</span>
                       <span className="font-semibold text-emerald-600">
                         {currencySymbols[userCurrency]}{(parseFloat(selectedField.potential_income) || 0).toFixed(2)}
@@ -2293,7 +2283,7 @@ const RentedFields = () => {
           <Button onClick={closeEditRent} disabled={editRentSaving}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleEditRentSave} disabled={editRentSaving} sx={{ bgcolor: '#059669', '&:hover': { bgcolor: '#4CAF50' } }}>
+          <Button variant="contained" onClick={handleEditRentSave} disabled={editRentSaving} sx={{ bgcolor: '#4CAF50', '&:hover': { bgcolor: '#4CAF50' } }}>
             {editRentSaving ? 'Saving…' : 'Save'}
           </Button>
         </DialogActions>
@@ -2447,7 +2437,7 @@ const RentedFields = () => {
           >
             Download PDF
           </Button>
-          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4caf50', color: '#ffffff', '&:hover': { bgcolor: '#059669' } }}>
+          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4CAF50', color: '#ffffff', '&:hover': { bgcolor: '#4CAF50' } }}>
             Close
           </Button>
         </DialogActions>

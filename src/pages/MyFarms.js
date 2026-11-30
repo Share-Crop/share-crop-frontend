@@ -53,6 +53,7 @@ import { useAuth } from '../contexts/AuthContext';
 import AddFarmForm from '../components/Forms/AddFarmForm';
 import StatusResultModal from '../components/Feedback/StatusResultModal';
 import StatCard from '../components/Common/StatCard';
+import { formatHarvestDate } from '../utils/harvestProgress';
 import supabase from '../services/supabase';
 import { v4 as uuidv4 } from 'uuid';
 import { userDocumentsService } from '../services/userDocuments';
@@ -94,7 +95,7 @@ const toM2 = (value, unit) => {
   return v;
 };
 
-const MyFarms = () => {
+const MyFarms = ({ pageVariant = 'farms' }) => {
   const [myFarms, setMyFarms] = useState([]);
   const [myFields, setMyFields] = useState([]);
   const [userCurrency, setUserCurrency] = useState('USD');
@@ -116,9 +117,13 @@ const MyFarms = () => {
   const [reportOpen, setReportOpen] = useState(false);
   /** Raw farmer orders (incl. pending) for delete / farm-clear rules */
   const [farmerOrdersList, setFarmerOrdersList] = useState([]);
-  const [pageTab, setPageTab] = useState(MY_FARMS_TAB);
+  const [pageTabState, setPageTab] = useState(MY_FARMS_TAB);
   const [highlightFieldId, setHighlightFieldId] = useState(null);
   const { user } = useAuth();
+  const isSplitPage = pageVariant === 'farms' || pageVariant === 'fields';
+  const pageTab = isSplitPage
+    ? (pageVariant === 'fields' ? MY_FIELDS_TAB : MY_FARMS_TAB)
+    : pageTabState;
 
   const fieldIdToFarmIdMap = useMemo(() => buildFieldIdToFarmIdMap(myFields), [myFields]);
 
@@ -729,104 +734,131 @@ const MyFarms = () => {
         mx: 'auto',
         mb: 2
       }}>
-        {/* Compact dashboard header */}
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">My Farms</h1>
-            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-              {pageTab === MY_FARMS_TAB
-                ? `${totalFarms} farm${totalFarms !== 1 ? 's' : ''} · ${myFields.length} field${myFields.length !== 1 ? 's' : ''}`
-                : 'Create and edit your field listings'}
-            </p>
+        {(!isSplitPage || pageTab === MY_FARMS_TAB) && (
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <Typography
+                variant="h5"
+                sx={{
+                  fontWeight: 700,
+                  color: '#1e293b',
+                  mb: 0.5,
+                  fontSize: '1.75rem',
+                }}
+              >
+                {pageTab === MY_FARMS_TAB ? 'My Farms' : 'My Fields'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.9rem' }}>
+                {pageTab === MY_FARMS_TAB
+                  ? `${totalFarms} farm${totalFarms !== 1 ? 's' : ''} · ${myFields.length} field${myFields.length !== 1 ? 's' : ''}`
+                  : 'Create and edit your field listings'}
+              </Typography>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {pageTab === MY_FARMS_TAB && (
+                <>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<Agriculture sx={{ fontSize: 18 }} />}
+                    onClick={handleAddFarmOpen}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      borderColor: '#93c5fd',
+                      color: '#1d4ed8',
+                      bgcolor: '#eff6ff',
+                      borderRadius: 2,
+                      '&:hover': { bgcolor: '#dbeafe', borderColor: '#60a5fa' },
+                    }}
+                  >
+                    Add farm
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<Assessment sx={{ fontSize: 18 }} />}
+                    onClick={handleReportClick}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      bgcolor: '#059669',
+                      borderRadius: 2,
+                      '&:hover': { bgcolor: '#047857' },
+                    }}
+                  >
+                    Report
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {pageTab === MY_FARMS_TAB && (
-              <>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Agriculture sx={{ fontSize: 18 }} />}
-                  onClick={handleAddFarmOpen}
-                  sx={{
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    borderColor: '#93c5fd',
-                    color: '#1d4ed8',
-                    bgcolor: '#eff6ff',
-                    borderRadius: 2,
-                    '&:hover': { bgcolor: '#dbeafe', borderColor: '#60a5fa' },
-                  }}
-                >
-                  Add farm
-                </Button>
-                <Button
-                  size="small"
-                  variant="contained"
-                  startIcon={<Assessment sx={{ fontSize: 18 }} />}
-                  onClick={handleReportClick}
-                  sx={{
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    bgcolor: '#059669',
-                    borderRadius: 2,
-                    '&:hover': { bgcolor: '#047857' },
-                  }}
-                >
-                  Report
-                </Button>
-              </>
+        )}
+
+        {/* Pill tabs + stats overview */}
+        {(!isSplitPage || pageTab === MY_FARMS_TAB) && (
+          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {!isSplitPage && (
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setPageTab(MY_FARMS_TAB)}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  pageTab === MY_FARMS_TAB
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Harvest & ship
+              </button>
+              <button
+                type="button"
+                onClick={() => setPageTab(MY_FIELDS_TAB)}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  pageTab === MY_FIELDS_TAB
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Create & edit
+              </button>
+            </div>
             )}
           </div>
-        </div>
+        )}
 
-        {/* Pill tabs + quick stats */}
-        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setPageTab(MY_FARMS_TAB)}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                pageTab === MY_FARMS_TAB
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              Harvest & ship
-            </button>
-            <button
-              type="button"
-              onClick={() => setPageTab(MY_FIELDS_TAB)}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                pageTab === MY_FIELDS_TAB
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              Create & edit
-            </button>
+        {pageTab === MY_FARMS_TAB && (
+          <div className="mb-3 grid max-w-[480px] grid-cols-2 gap-3 md:max-w-none md:grid-cols-4">
+            <StatCard
+              icon={<Agriculture sx={{ fontSize: 20 }} />}
+              iconBg="#dbeafe"
+              iconColor="#1d4ed8"
+              value={totalFarms}
+              label="Total Farms"
+            />
+            <StatCard
+              icon={<TrendingUp sx={{ fontSize: 20 }} />}
+              iconBg="#dcfce7"
+              iconColor="#16a34a"
+              value={activeFarms}
+              label="Active Farms"
+            />
+            <StatCard
+              icon={<Assessment sx={{ fontSize: 20 }} />}
+              iconBg="#ffedd5"
+              iconColor="#ea580c"
+              value={`${totalProduction.toLocaleString()} total`}
+              label="Total Production"
+            />
+            <StatCard
+              icon={<AttachMoney sx={{ fontSize: 20 }} />}
+              iconBg="#dcfce7"
+              iconColor="#059669"
+              value={formatCurrency(totalPotentialIncome)}
+              label="Potential Income"
+            />
           </div>
-
-          {pageTab === MY_FARMS_TAB && (
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-w-[7rem]">
-                <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-slate-500">Farms</div>
-                <div className="text-lg font-bold text-slate-900">{totalFarms}</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-w-[7rem]">
-                <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-slate-500">Fields</div>
-                <div className="text-lg font-bold text-slate-900">{myFields.length}</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-w-[7rem]">
-                <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-slate-500">Active farms</div>
-                <div className="text-lg font-bold text-emerald-700">{activeFarms}</div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-w-[8rem]">
-                <div className="text-[0.65rem] font-semibold uppercase tracking-wide text-slate-500">Potential</div>
-                <div className="text-lg font-bold text-slate-900">{formatCurrency(totalPotentialIncome)}</div>
-              </div>
-            </div>
-          )}
-        </div>
+        )}
 
         {pageTab === MY_FIELDS_TAB && (
           <FarmerOwnedFieldsSection onFieldsChanged={fetchFarms} />
@@ -847,37 +879,6 @@ const MyFarms = () => {
             All farms ({displayFarms.length}) — cards &amp; stats
           </summary>
           <div className="border-t border-slate-100 p-3">
-        <div className="mb-3 grid max-w-[480px] grid-cols-2 gap-3 md:max-w-none md:grid-cols-4">
-          <StatCard
-            icon={<Agriculture sx={{ fontSize: 20 }} />}
-            iconBg="#dbeafe"
-            iconColor="#1d4ed8"
-            value={totalFarms}
-            label="Total Farms"
-          />
-          <StatCard
-            icon={<TrendingUp sx={{ fontSize: 20 }} />}
-            iconBg="#dcfce7"
-            iconColor="#16a34a"
-            value={activeFarms}
-            label="Active Farms"
-          />
-          <StatCard
-            icon={<Assessment sx={{ fontSize: 20 }} />}
-            iconBg="#ffedd5"
-            iconColor="#ea580c"
-            value={`${totalProduction.toLocaleString()} total`}
-            label="Total Production"
-          />
-          <StatCard
-            icon={<AttachMoney sx={{ fontSize: 20 }} />}
-            iconBg="#dcfce7"
-            iconColor="#059669"
-            value={formatCurrency(totalPotentialIncome)}
-            label="Potential Income"
-          />
-        </div>
-
         {/* Farms List - Tailwind cards */}
         <div className="grid w-full gap-4 sm:grid-cols-2 md:grid-cols-3">
           {displayedFarms.map((farm) => (
@@ -963,7 +964,7 @@ const MyFarms = () => {
                         <span className="text-slate-600">Next harvest</span>
                         <span className="ml-auto font-semibold text-slate-900">
                           {farm.harvestDates.length === 1
-                            ? new Date(farm.harvestDates[0]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                            ? formatHarvestDate(farm.harvestDates[0])
                             : `${farm.harvestDates.length} dates`}
                         </span>
                       </div>
@@ -1307,7 +1308,7 @@ const MyFarms = () => {
                       ))
                   ) : (
                     <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                      No fields on this farm yet. Use <strong>Create & edit fields</strong> to add one.
+                      No fields on this farm yet. Use <strong>My Fields</strong> to add one.
                     </p>
                   )}
                 </div>
@@ -1463,7 +1464,7 @@ const MyFarms = () => {
             >
               Download PDF
             </Button>
-            <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4caf50', color: '#ffffff', '&:hover': { bgcolor: '#059669' } }}>
+            <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4CAF50', color: '#ffffff', '&:hover': { bgcolor: '#4CAF50' } }}>
               Close
             </Button>
           </DialogActions>

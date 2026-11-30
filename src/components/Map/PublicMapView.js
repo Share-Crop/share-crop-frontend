@@ -6,7 +6,7 @@ import { DARK_MAP_STYLE } from '../../utils/mapConfig';
 import { getProductIcon } from '../../utils/productIcons';
 import { formatTotalProductionWithUnit } from '../../utils/fieldProductionUnits';
 import { buildCoincidentMarkerPositionMap, getProductLngLat } from '../../utils/spreadCoincidentMapMarkers';
-import { hasUpcomingHarvestOnRecord } from '../../utils/harvestProgress';
+import { formatHarvestDate, hasUpcomingHarvestOnRecord } from '../../utils/harvestProgress';
 import { getEstimatedDeliveryLeadDays, formatShippingLeadAfterHarvest } from '../../utils/fieldEstimatedDelivery';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
@@ -58,12 +58,7 @@ const PublicMapView = ({ fields = [], isAuthenticated, user, onLoginRequired }) 
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
-    try {
-      const date = new Date(dateStr);
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    } catch {
-      return dateStr;
-    }
+    return formatHarvestDate(dateStr);
   };
 
   const getHarvestText = (field) => {

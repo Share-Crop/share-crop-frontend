@@ -1,5 +1,14 @@
 export const HARVEST_DEFAULT_CYCLE_DAYS = 90;
 
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+export function getTodayYmdLocal() {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
 export function parseHarvestDate(raw) {
   if (!raw) return null;
 
@@ -12,7 +21,7 @@ export function parseHarvestDate(raw) {
       const y = Number(m[1]);
       const mo = Number(m[2]) - 1;
       const d = Number(m[3]);
-      const localDate = new Date(y, mo, d);
+      const localDate = new Date(y, mo, d, 12);
       if (!Number.isNaN(localDate.getTime())) return localDate;
     }
   }
@@ -39,10 +48,30 @@ export function parseHarvestDate(raw) {
   return null;
 }
 
-export function formatHarvestDate(raw) {
+export function toHarvestYmd(raw) {
+  if (!raw) return null;
+
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(trimmed);
+    if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+  }
+
   const parsed = parseHarvestDate(raw);
-  if (!parsed) return raw ? String(raw) : 'Not specified';
-  return parsed.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (!parsed) return null;
+  return `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}`;
+}
+
+export function formatHarvestDate(raw) {
+  const ymd = toHarvestYmd(raw);
+  if (!ymd) return raw ? String(raw) : 'Not specified';
+  const stableUtcNoon = new Date(`${ymd}T12:00:00.000Z`);
+  return stableUtcNoon.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 function normalizeDay(date) {

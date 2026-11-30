@@ -425,8 +425,8 @@ const LicenseInfo = () => {
                         startIcon={<Visibility />}
                         onClick={() => handleViewDocument(license)}
                         sx={{
-                          borderColor: '#059669',
-                          color: '#059669',
+                          borderColor: '#4CAF50',
+                          color: '#4CAF50',
                           fontWeight: 600,
                           '&:hover': {
                             borderColor: '#047857',
@@ -530,9 +530,9 @@ const LicenseInfo = () => {
                       target="_blank"
                       sx={{
                         mt: 2,
-                        backgroundColor: '#059669',
+                        backgroundColor: '#4CAF50',
                         '&:hover': {
-                          backgroundColor: '#047857'
+                          backgroundColor: '#4CAF50'
                         }
                       }}
                     >
@@ -549,10 +549,10 @@ const LicenseInfo = () => {
               href={selectedDocument?.file_url}
               target="_blank"
               sx={{
-                borderColor: '#059669',
-                color: '#059669',
+                borderColor: '#4CAF50',
+                color: '#4CAF50',
                 '&:hover': {
-                  borderColor: '#047857',
+                  borderColor: '#4CAF50',
                   backgroundColor: '#f0fdf4'
                 }
               }}
@@ -563,9 +563,9 @@ const LicenseInfo = () => {
               variant="contained"
               onClick={handleCloseViewer}
               sx={{
-                backgroundColor: '#059669',
+                backgroundColor: '#4CAF50',
                 '&:hover': {
-                  backgroundColor: '#047857'
+                  backgroundColor: '#4CAF50'
                 }
               }}
             >

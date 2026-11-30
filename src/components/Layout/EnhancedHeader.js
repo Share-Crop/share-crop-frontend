@@ -590,7 +590,7 @@ const EnhancedHeader = forwardRef(({
     }
   };
 
-  // Menu order matching sidebar image: Home | Rented Fields, My Orders, Profile | My Farms, Farm Orders, License Info, Transaction | Notifications, Messages, Change Currency, Settings
+  // Menu order matching sidebar image: Home | My Orders, Profile | My Farms, My Fields, License Info, Transaction | Notifications, Messages, Change Currency, Settings
   const getMenuConfig = (userType) => {
     const isFarmer = userType === 'farmer';
     const sections = [
@@ -603,9 +603,11 @@ const EnhancedHeader = forwardRef(({
       },
       {
         id: 'main',
-        title: 'Rented Fields',
+        title: isFarmer ? 'Orders' : 'Rented Fields',
         items: [
-          { text: 'Rented Fields', icon: <Landscape />, path: isFarmer ? '/farmer/rented-fields' : '/buyer/rented-fields' },
+          ...(!isFarmer
+            ? [{ text: 'Rented Fields', icon: <Landscape />, path: '/buyer/rented-fields' }]
+            : []),
           { text: 'My Orders', icon: <History />, path: isFarmer ? '/farmer/orders' : '/buyer/orders' },
         ]
       },
@@ -615,8 +617,8 @@ const EnhancedHeader = forwardRef(({
         items: [
           ...(isFarmer
             ? [
-                { text: 'My Farms & Fields', icon: <Agriculture />, path: '/farmer/my-farms' },
-                { text: 'Rented out Fields', icon: <Receipt />, path: '/farmer/farm-orders' },
+                { text: 'My Farms', icon: <Agriculture />, path: '/farmer/my-farms' },
+                { text: 'My Fields', icon: <Landscape />, path: '/farmer/my-fields' },
                 { text: 'License Info', icon: <Nature />, path: '/farmer/license-info' },
               ]
             : []),
@@ -671,7 +673,7 @@ const EnhancedHeader = forwardRef(({
   };
 
   const menuSections = isPublicBrowseGuest ? getPublicBrowseMenuConfig() : getMenuConfig(userType);
-  const farmerProminentItems = new Set(['My Farms & Fields', 'Farm Orders', 'Rented out Fields', 'License Info', 'Transaction']);
+  const farmerProminentItems = new Set(['My Farms', 'My Fields', 'License Info', 'Transaction']);
   const isFarmerProminent = (text) => userType === 'farmer' && farmerProminentItems.has(text);
 
   const appBarRef = useRef(null);
@@ -1625,16 +1627,16 @@ const EnhancedHeader = forwardRef(({
                   const getNotificationNavigation = (message, userType) => {
                     const msg = message?.toLowerCase() || '';
                     if (msg.includes('new order received') || msg.includes('order received for')) {
-                      return userType === 'farmer' ? '/farmer/farm-orders' : '/buyer/orders';
+                      return userType === 'farmer' ? '/farmer/my-fields' : '/buyer/orders';
                     }
                     if (msg.includes('order placed') || msg.includes('purchased')) {
                       return '/buyer/orders';
                     }
                     if (msg.includes('accepted') || msg.includes('approved')) {
-                      return userType === 'farmer' ? '/farmer/rented-fields' : '/buyer/rented-fields';
+                      return userType === 'farmer' ? '/farmer/my-fields' : '/buyer/rented-fields';
                     }
                     if (msg.includes('harvest') || msg.includes('ready for pickup')) {
-                      return userType === 'farmer' ? '/farmer/rented-fields' : '/buyer/rented-fields';
+                      return userType === 'farmer' ? '/farmer/my-fields' : '/buyer/rented-fields';
                     }
                     if (msg.includes('chat unlocked') || msg.includes('message')) {
                       return userType === 'farmer' ? '/farmer/messages' : '/buyer/messages';
@@ -1643,7 +1645,7 @@ const EnhancedHeader = forwardRef(({
                       return userType === 'farmer' ? '/farmer/transaction' : '/buyer/transaction';
                     }
                     if (msg.includes('rented') || msg.includes('rental')) {
-                      return userType === 'farmer' ? '/farmer/rented-fields' : '/buyer/rented-fields';
+                      return userType === 'farmer' ? '/farmer/my-fields' : '/buyer/rented-fields';
                     }
                     return userType === 'farmer' ? '/farmer/notifications' : '/buyer/notifications';
                   };
@@ -1995,7 +1997,7 @@ const EnhancedHeader = forwardRef(({
                         fontSize: '0.65rem',
                         textTransform: 'none',
                         fontWeight: 600,
-                        color: '#059669',
+                        color: '#4CAF50',
                         lineHeight: 1.2,
                         justifyContent: 'flex-start',
                         '&:hover': { bgcolor: 'rgba(5, 150, 105, 0.08)' },
@@ -2023,10 +2025,10 @@ const EnhancedHeader = forwardRef(({
                       fontSize: '0.72rem',
                       py: 0.65,
                       borderRadius: '999px',
-                      bgcolor: '#059669',
+                      bgcolor: '#4CAF50',
                       color: '#fff',
                       boxShadow: 'none',
-                      '&:hover': { bgcolor: '#047857', boxShadow: 'none' },
+                      '&:hover': { bgcolor: '#4CAF50', boxShadow: 'none' },
                     }}
                   >
                     Become a Farmer

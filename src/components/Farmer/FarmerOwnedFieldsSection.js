@@ -61,6 +61,8 @@ import {
   orderQuantityM2,
   normalizeOrderFieldId,
 } from '../../utils/farmerOrderOccupancy';
+import { fieldHasOngoingPurchase } from '../../utils/fieldEditRestrictions';
+import { getEffectiveHarvestPricing, normalizeHarvestDateList } from '../../utils/harvestDatePricing';
 
 const currencySymbols = {
   USD: '$',
@@ -80,6 +82,7 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [expandedFieldId, setExpandedFieldId] = useState(null);
+  const [selectedHarvestDatesByFieldId, setSelectedHarvestDatesByFieldId] = useState({});
   const [mappedFields, setMappedFields] = useState([]);
   const [ownedFieldOrderBreakdownById, setOwnedFieldOrderBreakdownById] = useState(new Map());
   const [userCurrency] = useState('USD');
@@ -342,6 +345,116 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
     setReportOpen(false);
   };
 
+  const normalizeHarvestDateKey = useCallback((value) => {
+    if (!value) return '';
+    const str = String(value).trim();
+    if (!str) return '';
+    const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : str;
+  }, []);
+
+  const getHarvestEntries = useCallback((field) => {
+    const rawList = Array.isArray(field?.selected_harvests) && field.selected_harvests.length > 0
+      ? field.selected_harvests
+      : (Array.isArray(field?.harvest_dates) ? field.harvest_dates : field?.harvestDates);
+    return normalizeHarvestDateList(rawList).filter((entry) => entry.date);
+  }, []);
+
+  const getSelectedHarvestDateForField = useCallback((field) => {
+    const fieldId = String(field?.id ?? '');
+    const entries = getHarvestEntries(field);
+    if (!entries.length) return '';
+
+    const selectedKey = normalizeHarvestDateKey(selectedHarvestDatesByFieldId[fieldId]);
+    if (selectedKey && entries.some((entry) => normalizeHarvestDateKey(entry.date) === selectedKey)) {
+      return selectedKey;
+    }
+
+    const preferredKey = normalizeHarvestDateKey(field?.selected_harvest_date);
+    if (preferredKey && entries.some((entry) => normalizeHarvestDateKey(entry.date) === preferredKey)) {
+      return preferredKey;
+    }
+
+    return normalizeHarvestDateKey(entries[0]?.date);
+  }, [getHarvestEntries, normalizeHarvestDateKey, selectedHarvestDatesByFieldId]);
+
+  const handleSelectHarvestDate = useCallback((fieldId, harvestDate) => {
+    const fieldKey = String(fieldId ?? '');
+    const nextDate = normalizeHarvestDateKey(harvestDate);
+    setSelectedHarvestDatesByFieldId((prev) => {
+      if (!fieldKey || !nextDate || prev[fieldKey] === nextDate) return prev;
+      return { ...prev, [fieldKey]: nextDate };
+    });
+  }, [normalizeHarvestDateKey]);
+
+  const orderMatchesHarvestDate = useCallback((order, selectedHarvestDate, harvestEntries) => {
+    if (!selectedHarvestDate) return true;
+    const orderHarvestDate = normalizeHarvestDateKey(
+      order?.selected_harvest_date ?? order?.selectedHarvestDate
+    );
+    if (orderHarvestDate) return orderHarvestDate === selectedHarvestDate;
+    return (harvestEntries?.length || 0) <= 1;
+  }, [normalizeHarvestDateKey]);
+
+  const getScopedHarvestView = useCallback((field) => {
+    const harvestEntries = getHarvestEntries(field);
+    const selectedHarvestDate = getSelectedHarvestDateForField(field);
+    const selectedHarvestEntry =
+      harvestEntries.find((entry) => normalizeHarvestDateKey(entry.date) === selectedHarvestDate)
+      || harvestEntries[0]
+      || null;
+
+    const totalAreaM2 = getFieldTotalAreaM2(field);
+    const occupyingOrders = (farmerOrdersList || []).filter((order) => {
+      if (normalizeOrderFieldId(order) !== String(field?.id ?? '')) return false;
+      if (!FIELD_OCCUPYING_ORDER_STATUSES.includes(String(order?.status || '').toLowerCase())) return false;
+      return orderMatchesHarvestDate(order, selectedHarvestDate, harvestEntries);
+    });
+
+    const occupiedM2 = occupyingOrders.reduce((sum, order) => sum + orderQuantityM2(order), 0);
+    const availableM2 = Math.max(0, totalAreaM2 - occupiedM2);
+    const progress = totalAreaM2 > 0 ? Math.min(100, Math.round((occupiedM2 / totalAreaM2) * 100)) : 0;
+    const pricing = getEffectiveHarvestPricing(
+      { ...field, harvest_dates: harvestEntries },
+      selectedHarvestDate
+    );
+
+    const totalProduction = parseFloat(field?.total_production) || 0;
+    const sellPercentRaw = parseFloat(field?.quantity_sell_percent);
+    const sellRatio = Number.isFinite(sellPercentRaw) && sellPercentRaw > 0
+      ? Math.min(sellPercentRaw, 100) / 100
+      : 1;
+    const potentialIncome = totalProduction > 0
+      ? totalProduction * sellRatio * (pricing.sellingPrice || 0)
+      : (parseFloat(field?.potential_income) || 0);
+
+    const scopedField = selectedHarvestEntry
+      ? {
+          ...field,
+          selected_harvest_date: selectedHarvestEntry.date,
+          selected_harvest_label: selectedHarvestEntry.label,
+          selected_harvests: [selectedHarvestEntry],
+          harvest_dates: [selectedHarvestEntry],
+        }
+      : field;
+
+    return {
+      harvestEntries,
+      selectedHarvestDate,
+      selectedHarvestEntry,
+      scopedField,
+      occupiedM2,
+      availableM2,
+      totalAreaM2,
+      occupiedAreaText: areaDisplay(field, occupiedM2).text,
+      availableAreaText: areaDisplay(field, availableM2).text,
+      progress,
+      pricing,
+      pricePerAreaText: priceAreaDisplay({ ...field, price_per_m2: pricing.pricePerM2 }).text,
+      potentialIncome,
+    };
+  }, [farmerOrdersList, getHarvestEntries, getSelectedHarvestDateForField, orderMatchesHarvestDate, normalizeHarvestDateKey]);
+
   const totalFields = displayedFields.length;
   const activeFields = displayedFields.filter((f) => f.status === 'Active').length;
   const totalProduction = displayedFields.reduce((sum, field) => sum + (parseFloat(field.total_production) || 0), 0);
@@ -497,7 +610,15 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
         sx={{ mb: 2.5, gap: { xs: 1.5, sm: 0 } }}
       >
         <Box>
-          <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b', mb: 0.5 }}>
+          <Typography
+            variant="h5"
+            sx={{
+              fontWeight: 700,
+              color: '#1e293b',
+              mb: 0.5,
+              fontSize: '1.75rem',
+            }}
+          >
             My fields (owned)
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.9rem' }}>
@@ -614,8 +735,9 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
       <div className="w-full space-y-2">
         {paginatedFields.map((field) => {
           const iconUrl = getProductIcon(field.subcategory || field.category || field.cropType);
+          const scopedHarvestView = getScopedHarvestView(field);
           const harvestText = (() => {
-            const items = Array.isArray(field.selected_harvests) ? field.selected_harvests : [];
+            const items = scopedHarvestView.harvestEntries;
             const format = (date) => {
               if (!date) return '';
               if (typeof date === 'string' && /\d{1,2}\s\w{3}\s\d{4}/.test(date)) return date;
@@ -649,7 +771,7 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
             })();
             return uniq.length ? uniq.join(', ') : 'Not specified';
           })();
-          const progressColor = field.progress === 100 ? '#10b981' : field.progress > 50 ? '#3b82f6' : '#f59e0b';
+          const progressColor = scopedHarvestView.progress === 100 ? '#10b981' : scopedHarvestView.progress > 50 ? '#3b82f6' : '#f59e0b';
           const isExpanded = expandedFieldId === field.id;
 
           return (
@@ -685,7 +807,9 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
                       <div className="mt-0.5 flex items-center gap-2 text-[0.65rem] text-slate-400">
                         <span className="flex items-center gap-0.5">
                           <span className="font-medium text-slate-500">Harvest:</span>
-                          {harvestText.split(',')[0]}
+                          {scopedHarvestView.selectedHarvestEntry
+                            ? formatHarvestDate(scopedHarvestView.selectedHarvestEntry.date)
+                            : harvestText.split(',')[0]}
                         </span>
                         <span className="flex items-center gap-0.5">
                           <span className="font-medium text-slate-500">Total:</span>
@@ -702,7 +826,7 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
                         <div className="flex items-center gap-2 sm:flex-col sm:items-end">
                           <div className="text-sm font-bold text-emerald-600">
                             {currencySymbols[userCurrency]}
-                            {priceAreaDisplay(field).text.replace(/^\$/, '')}
+                            {scopedHarvestView.pricePerAreaText.replace(/^\$/, '')}
                           </div>
                           <div className="text-[0.6rem] font-medium text-slate-400">
                             {field.production_rate_display || productionRateDisplay(field).text}
@@ -765,19 +889,44 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                         <span className="text-[0.65rem] font-semibold uppercase tracking-wide text-amber-700">
-                          {getHarvestProgressInfo(field).isExpiredSeason
+                          {getHarvestProgressInfo(scopedHarvestView.scopedField).isExpiredSeason
                             ? 'Past harvest dates'
-                            : field.selected_harvest_date
-                              ? 'Your Selected Harvest'
+                            : scopedHarvestView.selectedHarvestDate
+                              ? 'Selected Harvest Date'
                               : 'Available Harvest Dates'}
                         </span>
                       </div>
-                      <div className="text-sm font-bold text-amber-900">{harvestText}</div>
+                      <div className="flex flex-wrap gap-2">
+                        {scopedHarvestView.harvestEntries.map((entry) => {
+                          const isSelected = scopedHarvestView.selectedHarvestDate === normalizeHarvestDateKey(entry.date);
+                          return (
+                            <button
+                              key={`${field.id}-${entry.date}-${entry.label || ''}`}
+                              type="button"
+                              onClick={() => handleSelectHarvestDate(field.id, entry.date)}
+                              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                                isSelected
+                                  ? 'border-amber-700 bg-amber-600 text-white'
+                                  : 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+                              }`}
+                            >
+                              {formatHarvestDate(entry.date)}
+                              {entry.label ? ` (${entry.label})` : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {scopedHarvestView.selectedHarvestEntry && (
+                        <div className="mt-2 text-sm font-bold text-amber-900">
+                          Showing details for {formatHarvestDate(scopedHarvestView.selectedHarvestEntry.date)}
+                          {scopedHarvestView.selectedHarvestEntry.label ? ` (${scopedHarvestView.selectedHarvestEntry.label})` : ''}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   <div className="mb-3 rounded-lg border border-emerald-100 bg-emerald-50/60 p-3">
-                    <HarvestProgressBar item={field} showDate={false} />
+                    <HarvestProgressBar item={scopedHarvestView.scopedField} showDate={false} />
                   </div>
 
                   {shippingText !== 'Not specified' && (
@@ -799,11 +948,11 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">Occupied</span>
-                        <span className="font-semibold text-slate-900">{field.occupied_area_display || field.area}</span>
+                        <span className="font-semibold text-slate-900">{scopedHarvestView.occupiedAreaText}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">Available</span>
-                        <span className="font-semibold text-slate-900">{field.available_area_display || areaDisplay(field, field.available_area).text}</span>
+                        <span className="font-semibold text-slate-900">{scopedHarvestView.availableAreaText}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">Production Rate</span>
@@ -821,7 +970,7 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
                         <span className="text-slate-500">Price / {areaDisplay(field).unit}</span>
                         <span className="font-semibold text-emerald-600">
                           {currencySymbols[userCurrency]}
-                          {priceAreaDisplay(field).text.replace(/^\$/, '')}
+                          {scopedHarvestView.pricePerAreaText.replace(/^\$/, '')}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -833,22 +982,18 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
                         <span className="font-semibold text-slate-900">{currencySymbols[userCurrency]}{(parseFloat(field.retail_price) || 0).toFixed(2)}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">App Fees (5%)</span>
-                        <span className="font-semibold text-amber-600">{currencySymbols[userCurrency]}{(parseFloat(field.app_fees) || 0).toFixed(2)}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500">Potential Income</span>
-                        <span className="font-semibold text-emerald-600">{currencySymbols[userCurrency]}{(parseFloat(field.potential_income) || 0).toFixed(2)}</span>
+                        <span className="font-semibold text-emerald-600">{currencySymbols[userCurrency]}{scopedHarvestView.potentialIncome.toFixed(2)}</span>
                       </div>
                     </div>
 
                     <div className="mt-3">
                       <div className="mb-1 flex items-center justify-between text-[0.7rem] text-slate-500">
                         <span>Occupied area</span>
-                        <span className="font-semibold text-slate-900">{field.progress}% of field</span>
+                        <span className="font-semibold text-slate-900">{scopedHarvestView.progress}% of field</span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-slate-200">
-                        <div className="h-full rounded-full" style={{ width: `${field.progress}%`, backgroundColor: progressColor }} />
+                        <div className="h-full rounded-full" style={{ width: `${scopedHarvestView.progress}%`, backgroundColor: progressColor }} />
                       </div>
                     </div>
 
@@ -973,6 +1118,8 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
         editMode
         initialData={editingFieldFull ? fieldToFormInitialData(editingFieldFull) : null}
         farmsList={farmsListForEdit}
+        restrictCommercialEdits={Boolean(editingFieldFull && fieldHasOngoingPurchase(editingFieldFull, farmerOrdersList))}
+        ordersList={farmerOrdersList}
       />
 
       <StatusResultModal
@@ -1110,7 +1257,7 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
           <Button onClick={() => handleDownloadReport('pdf')} variant="outlined" startIcon={<Description />} sx={{ borderRadius: 1.5 }}>
             Download PDF
           </Button>
-          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4caf50', color: '#ffffff', '&:hover': { bgcolor: '#059669' } }}>
+          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4CAF50', color: '#ffffff', '&:hover': { bgcolor: '#4CAF50' } }}>
             Close
           </Button>
         </DialogActions>

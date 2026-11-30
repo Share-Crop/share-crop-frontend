@@ -67,12 +67,14 @@ import HarvestProgressBar from '../components/Common/HarvestProgressBar';
 import fieldsService from '../services/fields';
 import { canSelectShippedOrCompletedStatus, getOrderHarvestYmd } from '../utils/orderHarvestGate';
 import { getEstimatedDeliveryLeadDays, formatShippingLeadAfterHarvest } from '../utils/fieldEstimatedDelivery';
+import { formatHarvestDate } from '../utils/harvestProgress';
 import {
   getDeliverableHarvest,
   getHarvestUrgency,
   urgencyChipSx,
 } from '../utils/farmerOrderHarvestDisplay';
 import { isPastSeasonOrder, pastSeasonOrderLabel } from '../utils/pastSeasonOrder';
+import { downloadExcelWorkbook } from '../utils/excelExport';
 
 const orderProductIconSrc = (order) =>
   getProductIcon(order.subcategory || order.crop_type || order.category);
@@ -130,8 +132,7 @@ const isDeliveryMode = (order) => {
 const harvestDateDisplay = (order) => {
   const ymd = getOrderHarvestYmd(order);
   if (ymd) {
-    const d = new Date(String(ymd).includes('T') ? ymd : `${String(ymd).slice(0, 10)}T12:00:00`);
-    const dateText = !Number.isNaN(d.getTime()) ? d.toLocaleDateString() : String(ymd).slice(0, 10);
+    const dateText = formatHarvestDate(ymd);
     return { dateText, label: (order?.selected_harvest_label || '').trim() || null };
   }
   const onlyLabel = (order?.selected_harvest_label || '').trim();
@@ -635,6 +636,80 @@ const FarmOrders = () => {
 
   const handleCloseReport = () => {
     setReportOpen(false);
+  };
+
+  const handleDownloadOrderDetails = (order) => {
+    if (!order) return;
+
+    const deliverable = getDeliverableHarvest(order);
+    const urgency = getHarvestUrgency(order);
+    const harvestWindow = [
+      order.selected_harvest_label,
+      order.delivery_date ? formatHarvestDate(order.delivery_date) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || '—';
+    const shippingMode = String(order.mode_of_shipping || '—').replace(/_/g, ' ');
+    const shipTo = isDeliveryMode(order)
+      ? (order.delivery_address || parseDeliveryAddressFromNotes(order.notes) || order.notes || '—')
+      : (order.location || '—');
+    const areaPurchased = order.quantity != null && order.quantity !== ''
+      ? `${Number(order.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })} m²`
+      : (order.area_rented || '—');
+    const estimatedDeliveryLead = formatShippingLeadAfterHarvest(getEstimatedDeliveryLeadDays(order, 2)) || '—';
+    const statusKey = normalizeOrderStatus(order.status);
+
+    downloadExcelWorkbook({
+      filename: `farm-order-${order.id}.xls`,
+      title: `Farm Order Details #${order.id}`,
+      subtitle: `Exported ${new Date().toLocaleString()}`,
+      sections: [
+        {
+          title: 'Fulfillment Summary',
+          rows: [
+            ['Order ID', order.id],
+            ['Status', ORDER_STATUS_LABELS[statusKey] || order.status || '—'],
+            ['Area purchased', areaPurchased],
+            ['Order total', `$${Number(order.total_cost || 0).toFixed(2)}`],
+            ['Yield variance', deliverable.variancePercentText || '—'],
+            ['Harvest urgency', urgency.label || '—'],
+          ],
+        },
+        {
+          title: 'Harvest & Delivery',
+          rows: [
+            ['Harvest window', harvestWindow],
+            ['Estimated yield', deliverable.estimatedText || '—'],
+            ['Actual yield', deliverable.actualText || 'Not entered yet'],
+            ['Shipping method', shippingMode],
+            [isDeliveryMode(order) ? 'Deliver to' : 'Pickup location', shipTo],
+            ['Estimated delivery lead', estimatedDeliveryLead],
+          ],
+        },
+        {
+          title: 'Field / Product',
+          rows: [
+            ['Field name', order.field_name || '—'],
+            ['Crop / Category', order.crop_type || '—'],
+            ['Location', order.location || '—'],
+            ['Area', order.area_rented || '—'],
+            ['Price per m²', `$${Number(order.price_per_unit || 0).toFixed(2)}`],
+            ['Past season order', order.is_past_season ? 'Yes' : 'No'],
+          ],
+        },
+        {
+          title: 'Buyer & Order',
+          rows: [
+            ['Buyer name', order.buyer_name || '—'],
+            ['Buyer email', order.buyer_email || '—'],
+            ['Total revenue', `$${Number(order.total_cost || 0).toFixed(2)}`],
+            ['Order date', order.order_created_at || order.created_at ? new Date(order.order_created_at || order.created_at).toLocaleDateString() : '—'],
+            ['Harvest date (order)', order.delivery_date ? formatHarvestDate(order.delivery_date) : '—'],
+            ['Notes', order.notes || '—'],
+          ],
+        },
+      ],
+    });
   };
 
   const handleDownloadReport = (format = 'pdf') => {
@@ -1264,7 +1339,7 @@ const FarmOrders = () => {
                               size="small"
                               disabled={refundActionLoading || updatingStatus}
                               onClick={() => handleApproveRefund(order.pending_refund_request_id)}
-                              sx={{ color: '#059669' }}
+                              sx={{ color: '#4CAF50' }}
                             >
                               <CheckCircle sx={{ fontSize: 18 }} />
                             </IconButton>
@@ -1678,7 +1753,7 @@ const FarmOrders = () => {
                                       size="small"
                                       disabled={refundActionLoading || updatingStatus}
                                       onClick={() => handleApproveRefund(order.pending_refund_request_id)}
-                                      sx={{ color: '#059669', p: 0.25 }}
+                                      sx={{ color: '#4CAF50', p: 0.25 }}
                                     >
                                       <CheckCircle sx={{ fontSize: 15 }} />
                                     </IconButton>
@@ -1800,18 +1875,23 @@ const FarmOrders = () => {
                     <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
                     <Box sx={{ minWidth: 180 }}>
                       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase' }}>
-                        Est vs Actual
+                        Yield Variance
                       </Typography>
                       {(() => {
                         const deliverable = getDeliverableHarvest(selectedOrder);
-                        if (deliverable.declared && deliverable.actualText) {
+                        if (deliverable.declared && deliverable.variancePercentText) {
+                          const varianceTone = deliverable.variancePercent > 0
+                            ? '#059669'
+                            : deliverable.variancePercent < 0
+                              ? '#dc2626'
+                              : '#475569';
                           return (
                             <>
-                              <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', lineHeight: 1.2 }}>
-                                {deliverable.actualText}
+                              <Typography variant="h5" sx={{ fontWeight: 800, color: varianceTone, lineHeight: 1.2 }}>
+                                {deliverable.variancePercentText}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.35 }}>
-                                Actual · Est {deliverable.estimatedText || '—'}
+                                Compared with estimated yield
                               </Typography>
                             </>
                           );
@@ -1819,7 +1899,7 @@ const FarmOrders = () => {
                         return (
                           <>
                             <Typography variant="body1" sx={{ fontWeight: 700, mt: 0.25 }}>
-                              Est {deliverable.estimatedText || '—'}
+                              —
                             </Typography>
                             <Button
                               size="small"
@@ -1900,7 +1980,7 @@ const FarmOrders = () => {
                         {[
                           selectedOrder.selected_harvest_label,
                           selectedOrder.delivery_date
-                            ? new Date(selectedOrder.delivery_date).toLocaleDateString()
+                            ? formatHarvestDate(selectedOrder.delivery_date)
                             : null,
                         ]
                           .filter(Boolean)
@@ -2196,7 +2276,7 @@ const FarmOrders = () => {
                           Harvest date (order)
                         </Typography>
                         <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                          {new Date(selectedOrder.delivery_date).toLocaleDateString()}
+                          {formatHarvestDate(selectedOrder.delivery_date)}
                         </Typography>
                       </Box>
                     )}
@@ -2222,10 +2302,11 @@ const FarmOrders = () => {
           </Button>
           <Button
             variant="contained"
+            onClick={() => handleDownloadOrderDetails(selectedOrder)}
             startIcon={<Download />}
             sx={{
-              backgroundColor: '#059669',
-
+              backgroundColor: '#4CAF50',
+              '&:hover': { backgroundColor: '#4CAF50' },
               borderRadius: 2,
               px: 3,
             }}
@@ -2351,7 +2432,7 @@ const FarmOrders = () => {
           >
             Download PDF
           </Button>
-          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4caf50', color: '#ffffff', '&:hover': { bgcolor: '#059669' } }}>
+          <Button onClick={handleCloseReport} variant="contained" sx={{ borderRadius: 1.5, bgcolor: '#4CAF50', color: '#ffffff', '&:hover': { bgcolor: '#4CAF50' } }}>
             Close
           </Button>
         </DialogActions>
@@ -2460,7 +2541,7 @@ const FarmOrders = () => {
           >
             Cancel
           </Button>
-          <Button variant="contained" onClick={submitHarvestComplete} disabled={updatingStatus} sx={{ bgcolor: '#059669' }}>
+          <Button variant="contained" onClick={submitHarvestComplete} disabled={updatingStatus} sx={{ bgcolor: '#4CAF50', '&:hover': { bgcolor: '#4CAF50' } }}>
             {updatingStatus ? 'Saving…' : 'Save & mark completed'}
           </Button>
         </DialogActions>

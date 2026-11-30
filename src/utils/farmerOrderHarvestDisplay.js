@@ -39,6 +39,14 @@ function formatAmt(amount, order) {
   return formatTotalProductionWithUnit(amount, order?.harvest_unit || order?.total_production_unit);
 }
 
+export function formatSignedPercent(value) {
+  if (value == null || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value * 10) / 10;
+  const absText = Number.isInteger(rounded) ? String(Math.abs(rounded)) : Math.abs(rounded).toFixed(1);
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+  return `${sign}${absText}%`;
+}
+
 /**
  * Whether the farmer has declared actual total harvest for this order's field.
  */
@@ -144,6 +152,11 @@ export function getDeliverableHarvest(order) {
 
   const estimatedText = estimated != null ? formatAmt(estimated, order) : null;
   const actualText = actual != null ? formatAmt(actual, order) : null;
+  const variancePercent =
+    declared && actual != null && estimated != null && estimated > 0
+      ? ((actual - estimated) / estimated) * 100
+      : null;
+  const variancePercentText = formatSignedPercent(variancePercent);
 
   const primaryLine = actualText;
   const secondaryLine = estimatedText ? `Est. ${estimatedText}` : null;
@@ -161,6 +174,8 @@ export function getDeliverableHarvest(order) {
     actual,
     estimatedText,
     actualText,
+    variancePercent,
+    variancePercentText,
     planned: estimatedText
       ? { amount: estimated, unit, text: estimatedText }
       : null,

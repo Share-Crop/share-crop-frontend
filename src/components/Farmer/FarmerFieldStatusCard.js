@@ -16,9 +16,7 @@ function formatShortDate(d) {
   if (!d) return null;
   const formatted = formatHarvestDate(d);
   if (formatted) return formatted;
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return String(d);
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return String(d);
 }
 
 function harvestDateLabel(field) {
