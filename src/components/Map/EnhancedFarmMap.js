@@ -567,6 +567,11 @@ const EnhancedFarmMap = forwardRef(({
   const [fieldOrderStats, setFieldOrderStats] = useState(new Map());
   const [popupTab, setPopupTab] = useState('rent');
   const [fieldOccupancy, setFieldOccupancy] = useState(null);
+  /** True while occupancy is refetching for a harvest switch — keep previous bar values, dim slightly. */
+  const [occupancyRefreshing, setOccupancyRefreshing] = useState(false);
+  /** In-memory occupancy by field+harvest so dropdown switches don't flash 0. */
+  const occupancyByHarvestRef = useRef({});
+  const lastOccupancyFieldIdRef = useRef(null);
   /** Cached GET /api/fields/:id/occupancy per field so map markers stay correct without opening the popup. */
   const [occupancyByFieldId, setOccupancyByFieldId] = useState({});
   const [fieldReviews, setFieldReviews] = useState([]);
@@ -592,15 +597,32 @@ const EnhancedFarmMap = forwardRef(({
   useEffect(() => {
     if (!selectedProduct?.id) {
       setFieldOccupancy(null);
+      setOccupancyRefreshing(false);
       setFieldReviews([]);
       return;
     }
     let cancelled = false;
+    const fieldId = String(selectedProduct.id);
     const harvestDateParam = selectedHarvestDate?.date
       ? String(selectedHarvestDate.date).slice(0, 10)
       : null;
-    // Clear stale occupancy so the bar doesn't keep the previous harvest's numbers
-    setFieldOccupancy(null);
+    const cacheKey = `${fieldId}|${harvestDateParam || 'all'}`;
+    const cached = occupancyByHarvestRef.current[cacheKey];
+    const sameField = lastOccupancyFieldIdRef.current === fieldId;
+    lastOccupancyFieldIdRef.current = fieldId;
+
+    // Smooth harvest switches: reuse cache / keep prior bar for same field (no 0 flash).
+    // New field with no cache: clear so we don't show another field's occupancy.
+    if (cached) {
+      setFieldOccupancy(cached);
+      setOccupancyRefreshing(false);
+    } else if (sameField) {
+      setOccupancyRefreshing(true);
+    } else {
+      setFieldOccupancy(null);
+      setOccupancyRefreshing(true);
+    }
+
     (async () => {
       try {
         const occupancyUrl = harvestDateParam
@@ -612,18 +634,23 @@ const EnhancedFarmMap = forwardRef(({
         ]);
         if (!cancelled) {
           const occData = occRes.data || null;
+          if (occData) {
+            occupancyByHarvestRef.current[cacheKey] = occData;
+          }
           setFieldOccupancy(occData);
           // Only cache field-wide occupancy for map markers — never a harvest-scoped snapshot
           if (occData && !harvestDateParam) {
-            const k = String(selectedProduct.id);
-            setOccupancyByFieldId((prev) => ({ ...prev, [k]: occData }));
+            setOccupancyByFieldId((prev) => ({ ...prev, [fieldId]: occData }));
           }
           setFieldReviews(Array.isArray(revRes.data) ? revRes.data : []);
+          setOccupancyRefreshing(false);
         }
       } catch {
         if (!cancelled) {
-          setFieldOccupancy(null);
+          // Keep last known bar values on error; only clear when opening a new field with no cache
+          if (!cached) setFieldOccupancy(null);
           setFieldReviews([]);
+          setOccupancyRefreshing(false);
         }
       }
     })();
@@ -2457,6 +2484,10 @@ const EnhancedFarmMap = forwardRef(({
     setOccupancyByFieldId((prev) => ({ ...prev, [fieldId]: nextOccupancy }));
     if (fieldOccupancy && String(fieldOccupancy.field_id) === fieldId) {
       setFieldOccupancy(nextOccupancy);
+      const harvestKey = selectedHarvestDate?.date
+        ? String(selectedHarvestDate.date).slice(0, 10)
+        : 'all';
+      occupancyByHarvestRef.current[`${fieldId}|${harvestKey}`] = nextOccupancy;
     }
 
     const patchField = (row) => (
@@ -2476,7 +2507,7 @@ const EnhancedFarmMap = forwardRef(({
     setFarms((prev) => prev.map(patchField));
     setFilteredFarms((prev) => prev.map(patchField));
     setSelectedProduct((prev) => (prev && String(prev.id ?? prev.field_id ?? '') === fieldId ? patchField(prev) : prev));
-  }, [farms, fieldOccupancy, getAvailableArea, getOccupiedArea]);
+  }, [farms, fieldOccupancy, getAvailableArea, getOccupiedArea, selectedHarvestDate?.date]);
 
   /** True when no m² can be rented/purchased (uses /occupancy when it matches this field, else product + aggregates). */
   const isFieldFullyOccupied = (product) => {
@@ -5916,7 +5947,6 @@ const EnhancedFarmMap = forwardRef(({
               {/* Occupancy + harvest (full width) */}
               {(() => {
                 const isOwnFieldPopup = isViewerOwnedFieldForGallery(currentUser, selectedProduct);
-                const harvestScoped = Boolean(selectedHarvestDate?.date);
                 const occTotalM2 = fieldOccupancy?.total_area_m2 != null
                   ? parseFloat(fieldOccupancy.total_area_m2)
                   : NaN;
@@ -5925,9 +5955,9 @@ const EnhancedFarmMap = forwardRef(({
                   : getFieldTotalAreaM2(selectedProduct);
                 let myM = fieldOccupancy != null ? parseFloat(fieldOccupancy.my_rented_m2) || 0 : null;
                 let otherM = fieldOccupancy != null ? parseFloat(fieldOccupancy.others_rented_m2) || 0 : null;
-                // While harvest-scoped occupancy is loading, don't fall back to field-wide cache
-                // (that made the bar look unchanged when switching dates).
-                if (fieldOccupancy == null && total > 0 && !harvestScoped) {
+                // First paint for a field (no occupancy yet): use list payload. While a harvest
+                // refetch is in flight we keep the previous fieldOccupancy — never force 0.
+                if (fieldOccupancy == null && total > 0) {
                   const occ = getOccupiedArea(selectedProduct) || 0;
                   const fk = String(selectedProduct?.id ?? selectedProduct?.field_id ?? '');
                   const pe = purchasedProducts.find(p => String(p.id ?? p.field_id) === fk);
@@ -5937,16 +5967,12 @@ const EnhancedFarmMap = forwardRef(({
                 }
                 if (myM == null) myM = 0;
                 if (otherM == null) {
-                  otherM = harvestScoped && fieldOccupancy == null
-                    ? 0
-                    : Math.max(0, (getOccupiedArea(selectedProduct) || 0) - myM);
+                  otherM = Math.max(0, (getOccupiedArea(selectedProduct) || 0) - myM);
                 }
                 const showMyRentedInPopup = !isOwnFieldPopup && myM > 0;
                 const availVal = fieldOccupancy?.available_m2 != null
                   ? parseFloat(fieldOccupancy.available_m2)
-                  : (harvestScoped && fieldOccupancy == null
-                    ? total
-                    : getAvailableArea(selectedProduct));
+                  : getAvailableArea(selectedProduct);
                 let rawMy = total > 0 ? (myM / total) * 100 : 0;
                 let rawOther = total > 0 ? (otherM / total) * 100 : 0;
                 const sumParts = rawMy + rawOther;
@@ -5973,11 +5999,17 @@ const EnhancedFarmMap = forwardRef(({
                   : '';
                 const occTotal = fieldOccupancy != null
                   ? (parseFloat(fieldOccupancy.occupied_total_m2) || 0)
-                  : (harvestScoped ? 0 : (getOccupiedArea(selectedProduct) || 0));
+                  : (getOccupiedArea(selectedProduct) || 0);
                 const fs = isMobile ? '10px' : '11px';
                 const popupProgressBarH = isMobile ? 8 : 10;
+                const barSegTransition = 'width 280ms ease';
                 return (
-                  <div style={{ marginBottom: isMobile ? '8px' : '10px' }}>
+                  <div style={{
+                    marginBottom: isMobile ? '8px' : '10px',
+                    opacity: occupancyRefreshing ? 0.72 : 1,
+                    transition: 'opacity 160ms ease',
+                  }}
+                  >
                     {/* One stats row: context left, total · available right (matches harvest row rhythm) */}
                     <div style={{
                       display: 'flex',
@@ -6048,20 +6080,31 @@ const EnhancedFarmMap = forwardRef(({
                           width: `${barMyPct}%`,
                           height: '100%',
                           backgroundColor: '#22c55e',
-                          flexShrink: 0
+                          flexShrink: 0,
+                          transition: barSegTransition,
                         }}
                       />
-                      {/* Owner view: occupied = green. Buyer view: other renters stay dark for contrast. */}
+                      {/* Green occupied for owner / guest browse. Grey only when a buyer needs contrast vs their green “my” segment. */}
                       <div
-                        title={isOwnFieldPopup ? 'Occupied' : 'Others'}
+                        title={showMyRentedInPopup ? 'Others' : 'Occupied'}
                         style={{
                           width: `${rawOther}%`,
                           height: '100%',
-                          backgroundColor: isOwnFieldPopup ? '#22c55e' : '#4b5563',
-                          flexShrink: 0
+                          backgroundColor: showMyRentedInPopup ? '#4b5563' : '#22c55e',
+                          flexShrink: 0,
+                          transition: barSegTransition,
                         }}
                       />
-                      <div title="Available" style={{ width: `${barAvailPct}%`, height: '100%', backgroundColor: '#e8eaed', flexShrink: 0 }} />
+                      <div
+                        title="Available"
+                        style={{
+                          width: `${barAvailPct}%`,
+                          height: '100%',
+                          backgroundColor: '#e8eaed',
+                          flexShrink: 0,
+                          transition: barSegTransition,
+                        }}
+                      />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
                       <span style={{ fontSize: fs, color: '#64748b', fontWeight: 600 }}>Harvest progress</span>
@@ -6079,7 +6122,8 @@ const EnhancedFarmMap = forwardRef(({
                       <div style={{
                         width: `${hPct}%`,
                         height: '100%',
-                        backgroundColor: '#ef4444'
+                        backgroundColor: '#ef4444',
+                        transition: barSegTransition,
                       }} />
                     </div>
                   </div>

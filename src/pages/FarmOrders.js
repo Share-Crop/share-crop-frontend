@@ -1089,14 +1089,14 @@ const FarmOrders = () => {
                     </IconButton>
                   </Stack>
                 )}
-                <Button
-                  variant="outlined"
-                  onClick={handleReportClick}
-                  startIcon={<Download sx={{ fontSize: 18 }} />}
-                  sx={{ borderRadius: 2, px: 2, py: 1, fontSize: '0.8rem' }}
-                >
-                  Export
-                </Button>
+              <Button
+                variant="outlined"
+                onClick={handleReportClick}
+                startIcon={<Download sx={{ fontSize: 18 }} />}
+                sx={{ borderRadius: 2, px: 2, py: 1, fontSize: '0.8rem' }}
+              >
+                Export
+              </Button>
               </Stack>
             </Stack>
           </Box>
@@ -1603,18 +1603,18 @@ const FarmOrders = () => {
                       </TableCell>
                       <TableCell sx={{ py: 1.5 }}>
                         {order.delivery_address ? (
-                          <Typography
-                            variant="body2"
-                            sx={{
+                            <Typography
+                              variant="body2"
+                              sx={{
                               fontSize: '0.78rem',
                               lineHeight: 1.4,
                               whiteSpace: 'normal',
-                              wordBreak: 'break-word',
+                                wordBreak: 'break-word',
                               color: '#0f172a',
-                            }}
-                          >
-                            {order.delivery_address}
-                          </Typography>
+                              }}
+                            >
+                              {order.delivery_address}
+                            </Typography>
                         ) : (
                           <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
                             —
@@ -1634,7 +1634,7 @@ const FarmOrders = () => {
                               <Box>
                                 <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '0.8rem', color: '#059669' }}>
                                   Actual {deliverable.actualText}
-                                </Typography>
+                        </Typography>
                                 <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem', display: 'block' }}>
                                   Est {deliverable.estimatedText || '—'}
                                 </Typography>
@@ -1669,8 +1669,8 @@ const FarmOrders = () => {
                                 Enter harvest →
                               </Button>
                             </Box>
-                          );
-                        })()}
+                                  );
+                                })()}
                       </TableCell>
                       <TableCell sx={{ py: 1.5 }}>
                         <Typography variant="body2" sx={{ fontWeight: 600, color: '#059669', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
@@ -1695,7 +1695,7 @@ const FarmOrders = () => {
                             onChange={handleStatusChange}
                           />
                           <Stack direction="row" alignItems="center" spacing={0.25} flexWrap="nowrap">
-                            {order.field_id && (
+                          {order.field_id && (
                               <Button
                                 size="small"
                                 startIcon={<LocationOn sx={{ fontSize: '0.85rem !important' }} />}
@@ -1739,40 +1739,40 @@ const FarmOrders = () => {
                             >
                               View details
                             </Button>
-                            {order.pending_refund_request_id && (
-                              <>
-                                <Tooltip
-                                  title={
-                                    order.pending_refund_request_reason
-                                      ? `Buyer message: ${order.pending_refund_request_reason}\n\nApprove: cancel order and refund coins.`
-                                      : 'Approve refund (cancel order, return coins to buyer)'
-                                  }
-                                >
-                                  <span>
-                                    <IconButton
-                                      size="small"
-                                      disabled={refundActionLoading || updatingStatus}
+                          {order.pending_refund_request_id && (
+                            <>
+                              <Tooltip
+                                title={
+                                  order.pending_refund_request_reason
+                                    ? `Buyer message: ${order.pending_refund_request_reason}\n\nApprove: cancel order and refund coins.`
+                                    : 'Approve refund (cancel order, return coins to buyer)'
+                                }
+                              >
+                                <span>
+                                  <IconButton
+                                    size="small"
+                                    disabled={refundActionLoading || updatingStatus}
                                       onClick={() => handleApproveRefund(order.pending_refund_request_id)}
                                       sx={{ color: '#4CAF50', p: 0.25 }}
                                     >
                                       <CheckCircle sx={{ fontSize: 15 }} />
-                                    </IconButton>
-                                  </span>
-                                </Tooltip>
-                                <Tooltip title="Decline refund request">
-                                  <span>
-                                    <IconButton
-                                      size="small"
-                                      disabled={refundActionLoading || updatingStatus}
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                              <Tooltip title="Decline refund request">
+                                <span>
+                                  <IconButton
+                                    size="small"
+                                    disabled={refundActionLoading || updatingStatus}
                                       onClick={() => openRejectRefund(order.pending_refund_request_id, order.field_name)}
                                       sx={{ color: '#dc2626', p: 0.25 }}
                                     >
                                       <HighlightOff sx={{ fontSize: 15 }} />
-                                    </IconButton>
-                                  </span>
-                                </Tooltip>
-                              </>
-                            )}
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                            </>
+                          )}
                           </Stack>
                         </Stack>
                       </TableCell>
@@ -1809,9 +1809,9 @@ const FarmOrders = () => {
                 Order Details
               </Typography>
               <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
-                <Typography variant="body2" color="text.secondary">
-                  #{selectedOrder?.id}
-                </Typography>
+              <Typography variant="body2" color="text.secondary">
+                #{selectedOrder?.id}
+              </Typography>
                 {selectedOrder?.is_past_season ? (
                   <Chip
                     size="small"

@@ -1019,10 +1019,6 @@ export default function FarmerOwnedFieldsSection({ onFieldsChanged }) {
 
                   {activeTab === 'details' ? (
                     <div role="tabpanel">
-                      <div className="mb-3 rounded-lg border border-emerald-100 bg-emerald-50/60 p-3">
-                        <HarvestProgressBar item={scopedHarvestView.scopedField} showDate={false} />
-                      </div>
-
                       {shippingText !== 'Not specified' && (
                         <div className="mb-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
                           <div className="mb-1 flex items-center gap-2">
