@@ -179,6 +179,11 @@ const EnhancedFarmMap = forwardRef(({
   const [popupPosition, setPopupPosition] = useState(null);
   const [farms, setFarms] = useState([]);
   const [filteredFarms, setFilteredFarms] = useState([]);
+  /** Stable fingerprint so order-fetch effects don't re-run on every farms array replace. */
+  const farmsIdsKey = useMemo(
+    () => (Array.isArray(farms) ? farms.map((f) => String(f?.id ?? '')).filter(Boolean).join(',') : ''),
+    [farms]
+  );
   const [purchasedFarms, setPurchasedFarms] = useState(new Set());
   const [selectedShipping, setSelectedShipping] = useState(null);
   const [shippingError, setShippingError] = useState(false);
@@ -1173,7 +1178,7 @@ const EnhancedFarmMap = forwardRef(({
     return () => {
       cancelled = true;
     };
-  }, [minimal, userType, farms, normalizeNameKey, toFiniteNumber, toISODate, currentUser?.id]);
+  }, [minimal, userType, farmsIdsKey, normalizeNameKey, toFiniteNumber, toISODate, currentUser?.id]);
   const canonicalizeCategory = useCallback((raw) => {
     const s = raw ? raw.toString().trim() : '';
     let slug = s.toLowerCase().replace(/[\s_]+/g, '-');
@@ -2082,7 +2087,15 @@ const EnhancedFarmMap = forwardRef(({
       };
       loadFarms();
     }
-  }, [onFarmsLoad, externalFarms, externalFields, refreshTrigger, normalizeField, shouldKeepFieldVisibleOnMap]);
+    // Intentionally omit shouldKeepFieldVisibleOnMap — it changes when purchase visibility
+    // updates and would re-fetch farms in a loop (hundreds of order API calls).
+  }, [onFarmsLoad, externalFarms, externalFields, refreshTrigger, normalizeField]);
+
+  // Re-filter map markers when purchase visibility changes (no network).
+  useEffect(() => {
+    if (!Array.isArray(farms) || farms.length === 0) return;
+    setFilteredFarms(farms.filter((f) => shouldKeepFieldVisibleOnMap(f)));
+  }, [farms, shouldKeepFieldVisibleOnMap]);
 
   useEffect(() => {
     if (farms && farms.length > 0) {
@@ -3609,7 +3622,9 @@ const EnhancedFarmMap = forwardRef(({
       }
     };
     loadPurchasedFromDb();
-  }, [currentUser, farms, shouldKeepPurchasedFieldVisibleForBuyerOrder]);
+    // Use farms length + id fingerprint, not `farms` reference — farms is replaced often and
+    // previously caused a fetch loop with buyer/farmer order endpoints.
+  }, [currentUser?.id, farms.length, farmsIdsKey, shouldKeepPurchasedFieldVisibleForBuyerOrder]);
 
   useEffect(() => {
     if (!Array.isArray(farms) || farms.length === 0) { setDeliveryTodayCards([]); return; }

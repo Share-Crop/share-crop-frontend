@@ -577,7 +577,7 @@ const EnhancedHeader = forwardRef(({
       mounted = false;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [user, fields]); // Only depend on user.id and fields.length, not entire objects
+  }, [user?.id, Array.isArray(fields) ? fields.length : 0]); // Avoid refetch loops from object identity
 
   const handleFilterClear = () => {
     setActiveFilters({ categories: [], subcategories: [], locations: [] });
