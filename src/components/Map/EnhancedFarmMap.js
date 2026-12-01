@@ -1178,6 +1178,8 @@ const EnhancedFarmMap = forwardRef(({
     return () => {
       cancelled = true;
     };
+  // farmsIdsKey replaces `farms` to avoid refetch loops when the farms array is replaced.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minimal, userType, farmsIdsKey, normalizeNameKey, toFiniteNumber, toISODate, currentUser?.id]);
   const canonicalizeCategory = useCallback((raw) => {
     const s = raw ? raw.toString().trim() : '';
@@ -2087,8 +2089,8 @@ const EnhancedFarmMap = forwardRef(({
       };
       loadFarms();
     }
-    // Intentionally omit shouldKeepFieldVisibleOnMap — it changes when purchase visibility
-    // updates and would re-fetch farms in a loop (hundreds of order API calls).
+  // Intentionally omit shouldKeepFieldVisibleOnMap — avoids farms↔orders fetch loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onFarmsLoad, externalFarms, externalFields, refreshTrigger, normalizeField]);
 
   // Re-filter map markers when purchase visibility changes (no network).
@@ -3622,8 +3624,8 @@ const EnhancedFarmMap = forwardRef(({
       }
     };
     loadPurchasedFromDb();
-    // Use farms length + id fingerprint, not `farms` reference — farms is replaced often and
-    // previously caused a fetch loop with buyer/farmer order endpoints.
+  // farmsIdsKey stands in for `farms` to avoid order-fetch loops.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id, farms.length, farmsIdsKey, shouldKeepPurchasedFieldVisibleForBuyerOrder]);
 
   useEffect(() => {

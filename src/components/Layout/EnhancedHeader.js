@@ -476,6 +476,9 @@ const EnhancedHeader = forwardRef(({
   //   return f?.shipping_pickup === true;
   // };
 
+  const pickupReadyUserId = user?.id || null;
+  const pickupReadyFieldsCount = Array.isArray(fields) ? fields.length : 0;
+
   useEffect(() => {
     let mounted = true;
     let timeoutId = null;
@@ -577,7 +580,9 @@ const EnhancedHeader = forwardRef(({
       mounted = false;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [user?.id, Array.isArray(fields) ? fields.length : 0]); // Avoid refetch loops from object identity
+  // Avoid refetch loops from unstable `user` / `fields` object identity.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickupReadyUserId, pickupReadyFieldsCount]);
 
   const handleFilterClear = () => {
     setActiveFilters({ categories: [], subcategories: [], locations: [] });
